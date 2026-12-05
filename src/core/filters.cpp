@@ -78,8 +78,8 @@ static DateTime ageToDate(const std::string& text, const DateTime& now) {
 std::string MetaFilter::match(const TokenMap& tokens, bool invert) const {
     if(m_invert) invert = !invert;
 
-    if(m_type == "grabber") {
-        bool cond = containsCi(tokenValue(tokens, "grabber").toList(), m_val);
+    if(m_type == "app") {
+        bool cond = containsCi(tokenValue(tokens, "app").toList(), m_val);
         if(!cond && !invert) return "image is not \"" + m_val + "\"";
         if(cond && invert) return "image is \"" + m_val + "\"";
         return "";

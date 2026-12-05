@@ -3,6 +3,14 @@ const tagTypeMap: Record<string, string> = {
     "metadata": "meta",
 };
 
+function apiError(error: string): IError {
+    // rule34.xxx and gelbooru.com now refuse anonymous API calls
+    if (/missing authentication|api key|api_key/i.test(error)) {
+        return { error: error.trim().replace(/([^.!])$/, "$1.") + " Set your user ID and API key in the site's Login settings (shown on the site's account options page)." };
+    }
+    return { error };
+}
+
 function completeImage(img: IImage): IImage {
     img.author = (img as any).owner;
 
@@ -84,18 +92,18 @@ export const source: ISource = {
                     return "/index.php?page=dapi&s=post&q=index&limit=" + opts.limit + "&pid=" + page + "&tags=" + encodeURIComponent(search);
                 },
                 parse: (src: string): IParsedSearch | IError => {
-                    const parsed = Grabber.parseXML(src);
+                    const parsed = BooruGrabber.parseXML(src);
                     if (!parsed) {
                         return { error: "Invalid XML response" };
                     }
 
                     // Handle error messages
                     if (parsed?.["response"]?.["@attributes"]?.["success"] === "false") {
-                        return { error: parsed["response"]["@attributes"]["reason"] };
+                        return apiError(parsed["response"]["@attributes"]["reason"]);
                     }
                     if ("error" in parsed) {
                         const error = parsed["error"];
-                        return { error: typeof error === "string" ? error : String(error["#text"] || "Unknown API error") };
+                        return apiError(typeof error === "string" ? error : String(error["#text"] || "Unknown API error"));
                     }
 
                     // Validate the shape of the response
@@ -103,11 +111,11 @@ export const source: ISource = {
                         return { error: "Invalid XML response (no posts found)" };
                     }
 
-                    const data = Grabber.makeArray(parsed.posts.post);
+                    const data = BooruGrabber.makeArray(parsed.posts.post);
                     const images: IImage[] = [];
                     for (const image of data) {
                         if (image && "id" in image) {
-                            images.push(completeImage(Grabber.typedXML(image)));
+                            images.push(completeImage(BooruGrabber.typedXML(image)));
                         } else if (image && "@attributes" in image) {
                             images.push(completeImage(image["@attributes"]));
                         }
@@ -139,7 +147,7 @@ export const source: ISource = {
 
                     // Handle error messages
                     if (typeof parsed === "string") {
-                        return { error: parsed };
+                        return apiError(parsed);
                     }
 
                     // Handle the old format
@@ -184,10 +192,10 @@ export const source: ISource = {
                         const search: string = query.search.replace(/(^| )order:/gi, "$1sort:");
                         const fav = search.match(/(?:^| )fav:(\d+)(?:$| )/);
                         if (fav) {
-                            const pagePart = Grabber.pageUrl(query.page, previous, 20000, "&pid={page}", "&pid={page}", " id:<{min}&p=1", (p: number) => (p - 1) * 50);
+                            const pagePart = BooruGrabber.pageUrl(query.page, previous, 20000, "&pid={page}", "&pid={page}", " id:<{min}&p=1", (p: number) => (p - 1) * 50);
                             return baseUrl + "/index.php?page=favorites&s=view&id=" + fav[1] + pagePart;
                         } else {
-                            const pagePart = Grabber.pageUrl(query.page, previous, 20000, "&pid={page}", "&pid={page}", " id:<{min}&p=1", (p: number) => (p - 1) * 42);
+                            const pagePart = BooruGrabber.pageUrl(query.page, previous, 20000, "&pid={page}", "&pid={page}", " id:<{min}&p=1", (p: number) => (p - 1) * 42);
                             return baseUrl + "/index.php?page=post&s=list&tags=" + encodeURIComponent(search) + pagePart;
                         }
                     } catch (e: any) {
@@ -198,9 +206,9 @@ export const source: ISource = {
                     if (src.indexOf("Unable to search this deep") !== -1) {
                         return { error: "Page too far" };
                     }
-                    const pageCountRaw = Grabber.regexMatch('<a href="[^"]+pid=(?<page>\\d+)[^"]*"[^>]*>[^<]+</a>\\s*(?:<b>(?<page_2>\\d+)</b>\\s*)?(?:</div>|<br ?/>)|<a href="[^"]+pid=(?<page_3>\\d+)[^"]*"[^>]*>(?:&raquo;|>>)</a>', src);
+                    const pageCountRaw = BooruGrabber.regexMatch('<a href="[^"]+pid=(?<page>\\d+)[^"]*"[^>]*>[^<]+</a>\\s*(?:<b>(?<page_2>\\d+)</b>\\s*)?(?:</div>|<br ?/>)|<a href="[^"]+pid=(?<page_3>\\d+)[^"]*"[^>]*>(?:&raquo;|>>)</a>', src);
                     const pageCount = pageCountRaw && pageCountRaw["page"];
-                    const images = Grabber.regexToImages('(?:<span[^>]*(?:\\sid="?\\w(?<id>\\d+)"?)?>\\s*)?<a[^>]*(?:\\sid="?\\w(?<id_2>\\d+)"?)[^>]*>\\s*<img [^>]*(?:src|data-original)="(?<preview_url>[^"]+/thumbnail_(?<md5>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags>[^"]+)"[^>]*/?>\\s*</a>|<img\\s+class="preview"\\s+src="(?<preview_url_2>[^"]+/thumbnail_(?<md5_2>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags_2>[^"]+)"[^>]*/?>', src);
+                    const images = BooruGrabber.regexToImages('(?:<span[^>]*(?:\\sid="?\\w(?<id>\\d+)"?)?>\\s*)?<a[^>]*(?:\\sid="?\\w(?<id_2>\\d+)"?)[^>]*>\\s*<img [^>]*(?:src|data-original)="(?<preview_url>[^"]+/thumbnail_(?<md5>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags>[^"]+)"[^>]*/?>\\s*</a>|<img\\s+class="preview"\\s+src="(?<preview_url_2>[^"]+/thumbnail_(?<md5_2>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags_2>[^"]+)"[^>]*/?>', src);
                     for (const img of images) {
                         const json = src.match(new RegExp("posts\\[" + img.id + "\\]\\s*=\\s*({[\\s*\\S]+?})"))?.[1];
                         if (json) {
@@ -211,7 +219,7 @@ export const source: ISource = {
                     }
                     return {
                         images: images.map(completeImage),
-                        tags: Grabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">(?:[^<]*<a[^>]*>[^<]*</a>)*[^<]*<a[^>]*>(?<name>[^<]*)</a>[^<]*<span[^>]*>\\s*(?<count>\\d+)\\s*</span>', src),
+                        tags: BooruGrabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">(?:[^<]*<a[^>]*>[^<]*</a>)*[^<]*<a[^>]*>(?<name>[^<]*)</a>[^<]*<span[^>]*>\\s*(?<count>\\d+)\\s*</span>', src),
                         pageCount: pageCount ? parseInt(pageCount, 10) / 42 + 1 : undefined,
                     };
                 },
@@ -223,8 +231,8 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedDetails => {
                     return {
-                        tags: Grabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">(?:[^<]*(?:<span[^>]*>[^<]*)?<a[^>]*>[^<]*</a>(?:[^<]*</span>)?)*[^<]*<a[^>]*>(?<name>[^<]*)</a>[^<]*<span[^>]*>(?<count>\\d+)</span>[^<]*</li>', src),
-                        imageUrl: Grabber.regexToConst("url", '<img[^>]+src="([^"]+)"[^>]+onclick="Note\\.toggle\\(\\);"[^>]*/>', src),
+                        tags: BooruGrabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">(?:[^<]*(?:<span[^>]*>[^<]*)?<a[^>]*>[^<]*</a>(?:[^<]*</span>)?)*[^<]*<a[^>]*>(?<name>[^<]*)</a>[^<]*<span[^>]*>(?<count>\\d+)</span>[^<]*</li>', src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<img[^>]+src="([^"]+)"[^>]+onclick="Note\\.toggle\\(\\);"[^>]*/>', src),
                         createdAt: src.match(/>Posted:\s*([^<]+)</i)?.[1],
                         source: src.match(/>Source:\s*<a href="([^"]+)"/i)?.[1],
                     };
@@ -239,7 +247,7 @@ export const source: ISource = {
                         return "/index.php?page=pool&s=list&pid=" + String(pid);
                     },
                     parse: (src: string): IParsedSearch => {
-                        const html = Grabber.parseHTML(src);
+                        const html = BooruGrabber.parseHTML(src);
 
                         const images: IImage[] = [];
 
@@ -274,7 +282,7 @@ export const source: ISource = {
                         return "/index.php?page=pool&s=show&id=" + String(query.id);
                     },
                     parse: (src: string): IParsedGallery => {
-                        const images = Grabber.regexToImages('<span[^>]*(?: id="?\\w(?<id>\\d+)"?)?>\\s*<a[^>]*(?: id="?\\w(?<id_2>\\d+)"?)[^>]*>\\s*<img [^>]*(?:src|data-original)="(?<preview_url>[^"]+/thumbnail_(?<md5>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags>[^"]+)"[^>]*/?>\\s*</a>|<img\\s+class="preview"\\s+src="(?<preview_url_2>[^"]+/thumbnail_(?<md5_2>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags_2>[^"]+)"[^>]*/?>', src);
+                        const images = BooruGrabber.regexToImages('<span[^>]*(?: id="?\\w(?<id>\\d+)"?)?>\\s*<a[^>]*(?: id="?\\w(?<id_2>\\d+)"?)[^>]*>\\s*<img [^>]*(?:src|data-original)="(?<preview_url>[^"]+/thumbnail_(?<md5>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags>[^"]+)"[^>]*/?>\\s*</a>|<img\\s+class="preview"\\s+src="(?<preview_url_2>[^"]+/thumbnail_(?<md5_2>[^.]+)\\.[^"]+)" [^>]*title="\\s*(?<tags_2>[^"]+)"[^>]*/?>', src);
                         return {
                             images: images.map(completeImage),
                         };
@@ -292,7 +300,7 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedTags => {
                     return {
-                        tags: Grabber.regexToTags('(?:<td>(?<count_2>\\d+)</td>\\s*)?<td><span class="tag-type-(?<type>[^"]+)"><a[^>]+>(?<name>.+?)</a></span>(?:\\s*<span class="tag-count">(?<count>\\d+)</span>)?</td>', src),
+                        tags: BooruGrabber.regexToTags('(?:<td>(?<count_2>\\d+)</td>\\s*)?<td><span class="tag-type-(?<type>[^"]+)"><a[^>]+>(?<name>.+?)</a></span>(?:\\s*<span class="tag-count">(?<count>\\d+)</span>)?</td>', src),
                     };
                 },
             },

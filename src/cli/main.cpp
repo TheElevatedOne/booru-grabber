@@ -1,4 +1,4 @@
-// booru-grabber-cli: command line interface, compatible with the options of Grabber-cli.
+// booru-grabber-cli: command line interface, compatible with the options of the original Qt CLI.
 #include <glib.h>
 
 #include <cstdio>
@@ -18,8 +18,9 @@ namespace {
 
 struct CliOptions {
     gchar *tags = nullptr, *sources = nullptr, *location = nullptr, *filename = nullptr, *user = nullptr, *password = nullptr;
-    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr;
-    gchar *profile = nullptr, *importGrabber = nullptr;
+    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr, *parseFile = nullptr, *parseApi = nullptr, *importSession = nullptr;
+    gboolean parseDetails = FALSE;
+    gchar *profile = nullptr, *importProfile = nullptr;
     gint page = 1, max = -1, perpage = 20, tagsMin = 0;
     gboolean blacklist = FALSE, noDuplicates = FALSE, debug = FALSE, ignoreError = FALSE, noLogin = FALSE, json = FALSE;
     gboolean loadDetails = FALSE, loadTagDatabase = FALSE, returnCount = FALSE, returnTags = FALSE, returnPureTags = FALSE;
@@ -34,7 +35,7 @@ void quit(int code) {
     if(g_loop) g_main_loop_quit(g_loop);
 }
 
-// Grabber-cli used two-letter short options ("-tb", "-rc"...) that GOption cannot express
+// The original CLI used two-letter short options ("-tb", "-rc"...) that GOption cannot express
 std::vector<std::string> normalizeArgs(int argc, char** argv) {
     static const std::map<std::string, std::string> aliases{
         {"-tb", "--tags-blacklist"}, {"-tm", "--tags-min"},         {"-tf", "--tags-format"},   {"-rc", "--return-count"},
@@ -165,10 +166,15 @@ int main(int argc, char** argv) {
         {"return-images", 0, 0, G_OPTION_ARG_NONE, &o.returnImages, "Return the found images (-ri)", nullptr},
         {"download", 0, 0, G_OPTION_ARG_NONE, &o.download, "Download the found images", nullptr},
         {"list-sites", 0, 0, G_OPTION_ARG_NONE, &o.listSites, "List the configured sites and their sources", nullptr},
+        {"import-session", 0, 0, G_OPTION_ARG_FILENAME, &o.importSession,
+         "Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit", "FILE"},
+        {"parse-file", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME, &o.parseFile, "Debug: parse a saved search page of the -s site", "FILE"},
+        {"parse-api", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_STRING, &o.parseApi, "Debug: API used by --parse-file (default Html)", "NAME"},
+        {"parse-details", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &o.parseDetails, "Debug: --parse-file is a details page", nullptr},
         {"cli", 'c', G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &o.cli, "Ignored (compatibility)", nullptr},
         {"profile", 0, 0, G_OPTION_ARG_FILENAME, &o.profile, "Keep all settings and data in this directory", "DIR"},
         {"portable", 0, 0, G_OPTION_ARG_NONE, &o.portable, "Keep settings and data next to the program", nullptr},
-        {"import-grabber", 0, 0, G_OPTION_ARG_FILENAME, &o.importGrabber, "Import a profile of the original Grabber (e.g. ~/.config/Bionus/Grabber) and exit", "DIR"},
+        {"import-profile", 0, 0, G_OPTION_ARG_FILENAME, &o.importProfile, "Import a profile of the original Qt program and exit", "DIR"},
         {"version", 'v', 0, G_OPTION_ARG_NONE, &o.version, "Show the version", nullptr},
         {nullptr, 0, 0, G_OPTION_ARG_NONE, nullptr, nullptr, nullptr}};
 
@@ -199,13 +205,13 @@ int main(int argc, char** argv) {
     logger.setConsoleLevel(o.debug ? LogLevel::Debug : LogLevel::Warning);
     logger.setLogFile(buildPath(paths::stateDir(), "logs/cli.log"));
 
-    if(o.importGrabber) {
-        int n = importGrabberProfile(o.importGrabber);
+    if(o.importProfile) {
+        int n = importOldProfile(o.importProfile);
         if(n < 0) {
-            fprintf(stderr, "No Grabber profile (settings.ini) found in %s\n", o.importGrabber);
+            fprintf(stderr, "No profile (settings.ini) found in %s\n", o.importProfile);
             return 1;
         }
-        printf("Imported %d files from %s into %s and %s\n", n, o.importGrabber, paths::configDir().c_str(), paths::dataDir().c_str());
+        printf("Imported %d files from %s into %s and %s\n", n, o.importProfile, paths::configDir().c_str(), paths::dataDir().c_str());
         return 0;
     }
 
@@ -239,6 +245,9 @@ int main(int argc, char** argv) {
     if(o.tagsBlacklist) profile.removedTags().add(split(o.tagsBlacklist, ' ', true));
 
     StringList siteNames = o.sources ? splitAny(o.sources, " ,", true) : s.getList("sites");
+    // Without -s, a link given as the search picks the site it belongs to
+    if(!o.sources && o.tags)
+        if(auto linked = profile.siteForLink(trim(o.tags))) siteNames = {linked->url()};
     auto sites = profile.filteredSites(siteNames);
     for(auto& site : sites) {
         if(o.noLogin) site->setAutoLogin(false);
@@ -255,6 +264,66 @@ int main(int argc, char** argv) {
     g_loop = g_main_loop_new(nullptr, FALSE);
     bool started = false;
     std::vector<std::shared_ptr<void>> keepAlive;  // pages, loaders and replies of the running command
+
+    if(o.importSession) {
+        if(!o.sources) {
+            fprintf(stderr, "--import-session needs -s SITE\n");
+            return 1;
+        }
+        int failed = 0;
+        for(auto& name : splitAny(o.sources, " ,", true)) {
+            auto it = profile.sites().find(name);
+            if(it == profile.sites().end()) {
+                fprintf(stderr, "Unknown site: %s\n", name.c_str());
+                failed++;
+                continue;
+            }
+            int n = 0;
+            std::string err = it->second->importBrowserSession(o.importSession, &n);
+            if(!err.empty()) {
+                fprintf(stderr, "%s: %s\n", name.c_str(), err.c_str());
+                failed++;
+            } else
+                printf("%s: imported %d cookies%s\n", name.c_str(), n, it->second->setting("Headers/User-Agent").empty() ? "" : " and the User-Agent");
+        }
+        return failed ? 1 : 0;
+    }
+
+    if(o.parseFile) {
+        // Debug helper: run a source parser on a saved page (e.g. from a browser HAR capture)
+        auto data = readFile(o.parseFile);
+        std::shared_ptr<Site> site;
+        for(auto& [u, st] : profile.sites())
+            if(o.sources && u == std::string(o.sources)) site = st;
+        Api* api = site ? site->source()->api(o.parseApi ? o.parseApi : "Html") : nullptr;
+        if(!data || !site || !api) {
+            fprintf(stderr, "--parse-file needs a readable file, -s SITE and an existing --parse-api\n");
+            return 1;
+        }
+        nlohmann::json out;
+        if(o.parseDetails) {
+            ParsedDetails d = api->parseDetails(*data, 200, site->info());
+            out["error"] = d.error;
+            out["imageUrl"] = d.imageUrl;
+            out["tags"] = d.tags.size();
+            if(d.image) out["image"] = Image(site, *d.image, &profile).url();
+        } else {
+            ParsedPage p = api->parsePage(*data, 200, 0, site->info());
+            out["error"] = p.error;
+            out["images"] = p.images.size();
+            out["imageCount"] = p.imageCount;
+            out["pageCount"] = p.pageCount;
+            out["tags"] = p.tags.size();
+            out["urlNextPage"] = p.urlNextPage;
+            for(size_t i = 0; i < p.images.size() && i < 3; i++) {
+                Image img(site, p.images[i], &profile);
+                out["sample"].push_back({{"page", img.pageUrl()}, {"file", img.url()}, {"thumb", img.url(SizeType::Thumbnail)},
+                                         {"tags", img.tags().size()}});
+            }
+        }
+        printf("%s\n", out.dump(2).c_str());
+        return 0;
+    }
 
     if(o.getDetails) {
         started = true;

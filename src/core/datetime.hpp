@@ -1,5 +1,5 @@
 // Date/time value backed by GDateTime, with Qt-compatible format strings so filename
-// formats written for the original Grabber ("%date:format=yyyy-MM-dd%") keep working.
+// formats written for the original Qt program ("%date:format=yyyy-MM-dd%") keep working.
 #pragma once
 
 #include <glib.h>

@@ -27,7 +27,7 @@ struct App {
     MonitoringCenter* monitoring = nullptr;
     MainWindow* window = nullptr;
     ThumbnailCache* thumbnails = nullptr;
-    std::string pendingImport;  // Grabber profile to import on restart
+    std::string pendingImport;  // old profile to import on restart
     // Replaces gtk_dialog_run() in runDialog(); set by --screenshot to render dialogs without showing them
     std::function<int(GtkDialog*)> dialogRunner;
 };

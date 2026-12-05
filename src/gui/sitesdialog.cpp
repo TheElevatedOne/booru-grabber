@@ -1,5 +1,7 @@
 #include "gui/sitesdialog.hpp"
 
+#include "core/browsersession.hpp"
+
 #include "core/download.hpp"
 #include "core/profile.hpp"
 
@@ -300,8 +302,47 @@ void siteSettingsDialog(GtkWindow* parent, Site* site) {
     GtkWidget* csw = scrolled(cookiesView, true);
     gtk_widget_set_size_request(csw, -1, 70);
     gridRow(net, 1, "Cookies", csw, "One \"name=value\" per line, sent with every request");
+    // Sign-ins and Cloudflare checks done in the browser: take its cookies and User-Agent
+    GtkWidget* importRow = hbox(6);
+    GtkWidget* importSession = button("Import browser session…", "document-open-symbolic");
+    GtkWidget* importResult = label("");
+    gtk_label_set_ellipsize(GTK_LABEL(importResult), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_tooltip_text(importSession,
+                                "Load the cookies and User-Agent your browser uses for this site, from a HAR capture "
+                                "(developer tools → Network → Save all as HAR) or a cookies.txt export. "
+                                "Use it for sites that need a sign-in or show a Cloudflare check.");
+    onClicked(importSession, [d, site, headersView, cookiesView, importResult] {
+        std::string file = chooseFile(GTK_WINDOW(d), "Browser session (HAR capture or cookies.txt)", false, "", "HAR captures and cookies.txt",
+                                      "*.har;*.txt;*.json");
+        if(file.empty()) return;
+        BrowserSession b = readBrowserSession(file, site->host());
+        if(!b.error.empty()) {
+            gtk_label_set_text(GTK_LABEL(importResult), b.error.c_str());
+            return;
+        }
+        std::map<std::string, std::string> merged;
+        auto nameOf = [](const std::string& c) { return trim(c.substr(0, c.find('='))); };
+        for(auto& c : split(textOf(cookiesView), '\n', true))
+            if(!trim(c).empty()) merged[nameOf(c)] = trim(c);
+        for(auto& c : b.cookies) merged[nameOf(c)] = c;
+        StringList cookies;
+        for(auto& [k, v] : merged) cookies.push_back(v);
+        gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(cookiesView)), join(cookies, "\n").c_str(), -1);
+        if(!b.userAgent.empty()) {
+            std::string headers;
+            for(auto& line : split(textOf(headersView), '\n', true))
+                if(!startsWith(toLower(trim(line)), "user-agent:")) headers += line + "\n";
+            headers += "User-Agent: " + b.userAgent + "\n";
+            gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(headersView)), headers.c_str(), -1);
+        }
+        std::string msg = std::to_string(b.cookies.size()) + " cookies" + (b.userAgent.empty() ? "" : " and the User-Agent") + " imported, saved on OK";
+        gtk_label_set_text(GTK_LABEL(importResult), msg.c_str());
+    });
+    gtk_box_pack_start(GTK_BOX(importRow), importSession, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(importRow), importResult, TRUE, TRUE, 0);
+    gtk_grid_attach(GTK_GRID(net), importRow, 1, 2, 1, 1);
     GtkWidget* simultaneous = spin(1, 50, (double)s.getInt("download/simultaneous", 10));
-    gridRow(net, 2, "Simultaneous requests", simultaneous);
+    gridRow(net, 3, "Simultaneous requests", simultaneous);
     struct Throttle {
         const char* key;
         const char* label;
@@ -310,7 +351,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site) {
                      {"download/throttle_thumbnail", "Seconds between thumbnails", 0}, {"download/throttle_details", "Seconds between details", 1},
                      {"download/throttle_retry", "Seconds before retrying", 60}};
     std::vector<GtkWidget*> throttleSpins;
-    int row = 3;
+    int row = 4;
     for(auto& t : throttles) {
         GtkWidget* sp = spin(0, 3600, s.getDouble(t.key, t.def), 0.5);
         gtk_spin_button_set_digits(GTK_SPIN_BUTTON(sp), 1);

@@ -1,5 +1,5 @@
 function parseTags(str: string, type: string): ITag[] {
-    const tags: ITag[] = Grabber.regexToTags(`<span class='tag'>"<a href="/tags/(?<id>\\d+)">(?<name>[^<]+)</a>"</span>`, str);
+    const tags: ITag[] = BooruGrabber.regexToTags(`<span class='tag'>"<a href="/tags/(?<id>\\d+)">(?<name>[^<]+)</a>"</span>`, str);
     for (const tag of tags) {
         tag.type = type;
     }
@@ -8,7 +8,7 @@ function parseTags(str: string, type: string): ITag[] {
 
 // Transforms a parsed query into a "ID1+ID2" format
 function buildQuery(search: IParsedSearchQuery): string {
-    return Grabber.visitSearch(
+    return BooruGrabber.visitSearch(
         search,
         (tag: ITag) => {
             if (!tag.id) {
@@ -47,12 +47,12 @@ export const source: ISource = {
                     return "/search/results/?page=" + query.page + "&tags=" + buildQuery(query.parsedSearch);
                 },
                 parse: (src: string): IParsedSearch | IError => {
-                    const images = Grabber.regexToImages('<div class="image_block">.+?<a href="/image/(?<id>\\d+)/">.*?<a class="thumb_image" href="(?<file_url>[^"]+)"[^>]*>.*?<img src="(?<preview_url>[^"]+)"[^>]*>.*?<dl>(?<metadata>.+?)</dl>', src);
+                    const images = BooruGrabber.regexToImages('<div class="image_block">.+?<a href="/image/(?<id>\\d+)/">.*?<a class="thumb_image" href="(?<file_url>[^"]+)"[^>]*>.*?<img src="(?<preview_url>[^"]+)"[^>]*>.*?<dl>(?<metadata>.+?)</dl>', src);
                     for (const img of images) {
                         const metadata = img.metadata;
                         delete img.metadata;
 
-                        const matches = Grabber.regexMatches("<dt>\\s*([^:<]+):\\s*</dt>\\s*<dd[^>]*>\\s*(.+?)\\s*</dd>", metadata);
+                        const matches = BooruGrabber.regexMatches("<dt>\\s*([^:<]+):\\s*</dt>\\s*<dd[^>]*>\\s*(.+?)\\s*</dd>", metadata);
                         const tags = [];
                         for (const match of matches) {
                             const key = match[1];
@@ -62,7 +62,7 @@ export const source: ISource = {
                             } else if (key === "Submitted On") {
                                 img.created_at = val;
                             } else if (key === "File size") {
-                                img.created_at = Grabber.fileSizeToInt(val);
+                                img.created_at = BooruGrabber.fileSizeToInt(val);
                             } else if (key === "Dimensions") {
                                 const dims = val.match(/(\d+)x(\d+)/);
                                 img.width = dims[1];
@@ -88,7 +88,7 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedTags => {
                     return {
-                        tags: Grabber.regexToTags('<li><a href="/tags/(?<id>\\d+)">(?<name>[^<]+)</a></li>', src).map((tag: ITag) => {
+                        tags: BooruGrabber.regexToTags('<li><a href="/tags/(?<id>\\d+)">(?<name>[^<]+)</a></li>', src).map((tag: ITag) => {
                             tag.typeId = 1;
                             return tag;
                         }),

@@ -4,7 +4,7 @@ The filename format decides where each downloaded image goes and what it is call
 **Tools → Settings → Saving → Filename**, with `-f` / `--filename` in `booru-grabber-cli`, or per download group.
 It is a path relative to the download folder: every `/` starts a new subfolder.
 
-Formats written for the original Grabber work unchanged.
+Formats written for the Qt version work unchanged.
 
 ```text
 %artist%/%copyright%/%character%/%md5%.%ext%
@@ -75,7 +75,7 @@ Write a token between percent signs: `%md5%`.
 | `num` | Number that goes up when a file with the same name already exists: `file 1.jpg`, `file 2.jpg`, … `%num:noext%` also counts files with another extension |
 | `current_date` | Time of the download |
 | `gallery.id`, `gallery.name`, `gallery.<token>` | Tokens of the gallery the image belongs to |
-| `grabber` | `alreadyExists`, `inMd5List`, `downloaded`, `favorited`, `monitored` for this image. Mostly for post-filters: `-grabber:downloaded` |
+| `app` | `alreadyExists`, `inMd5List`, `downloaded`, `favorited`, `monitored` for this image. Mostly for post-filters: `-app:downloaded` |
 | `grabber_version` | Booru Grabber's version |
 
 ## Token options
@@ -121,7 +121,7 @@ Add options after a colon, separated by commas: `%token:option1=value,option2%`.
 | `format=FORMAT` | Date format, default `MM-dd-yyyy HH.mm` |
 | `timezone=ZONE` | `server` (default), `local`, an IANA name such as `UTC` or `Europe/Prague`, or an offset such as `+01:00` |
 
-The format uses Qt's letters, like Grabber: `d`/`dd` day, `ddd`/`dddd` day name, `M`/`MM` month, `MMM`/`MMMM`
+The format uses Qt's letters, like the Qt version: `d`/`dd` day, `ddd`/`dddd` day name, `M`/`MM` month, `MMM`/`MMMM`
 month name, `yy`/`yyyy` year, `h`/`hh` or `H`/`HH` hour, `m`/`mm` minute, `s`/`ss` second, `zzz`
 milliseconds, `AP`/`ap` AM/PM. Text in single quotes is copied as is.
 

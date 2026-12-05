@@ -4,7 +4,7 @@ pkgname=booru-grabber-bin
 _pkgname=booru-grabber
 pkgver=1.0.0
 pkgrel=1
-pkgdesc='Imageboard/booru downloader with powerful file naming, GTK 3 rewrite of Grabber (prebuilt)'
+pkgdesc='Imageboard/booru downloader with powerful file naming (prebuilt)'
 arch=('x86_64')
 url='https://github.com/TheElevatedOne/booru-grabber'
 license=('Apache-2.0')
@@ -15,7 +15,7 @@ optdepends=('gst-plugins-good: WebM (VP8/VP9) video playback'
             'perl-image-exiftool: write metadata into downloaded files'
             'ffmpeg: WebM to MP4 and ugoira conversion'
             'imagemagick: image format conversion')
-provides=("$_pkgname=$pkgver" 'imgbrd-grabber')
+provides=("$_pkgname=$pkgver")
 conflicts=("$_pkgname")
 backup=('etc/booru-grabber/settings.ini')
 # The release binaries are built on Arch Linux by the GitHub workflow and already stripped.

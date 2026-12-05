@@ -19,7 +19,7 @@ const ratingMap: Record<string, string> = {
     a: "explicit",
 }
 function parseJsonImage(data: any): IImage {
-    const img: IImage = Grabber.mapFields(data, map);
+    const img: IImage = BooruGrabber.mapFields(data, map);
     img.rating = ratingMap[data["suitability"]];
 
     const user = data["users"].filter((u: any) => u["primary"]);
@@ -28,7 +28,7 @@ function parseJsonImage(data: any): IImage {
 
     img.medias = data["icons"]
         .concat(data["files"])
-        .map((media: any) => Grabber.mapFields(media, mediaMap));
+        .map((media: any) => BooruGrabber.mapFields(media, mediaMap));
     console.log("img.medias", img.medias);
 
     return img;
@@ -55,7 +55,7 @@ export const source: ISource = {
             forcedLimit: 28,
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions): IRequest | IError => {
-                    const parsed = Grabber.parseSearchQuery(query.search, meta);
+                    const parsed = BooruGrabber.parseSearchQuery(query.search, meta);
                     if (parsed.query) {
                         return {error: "Cannot search in JSON mode."};
                     }

@@ -71,6 +71,9 @@ public:
     SiteInfo info() const;
     StringMap requestHeaders() const;  // custom headers + User-Agent
     void clearCookies();
+    // Uses the cookies and User-Agent of the user's browser (HAR capture or cookies.txt) for this site.
+    // Returns an error message, or "" on success.
+    std::string importBrowserSession(const std::string& file, int* cookieCount = nullptr);
 
     // APIs
     const std::vector<Api*>& apis() const { return m_apis; }

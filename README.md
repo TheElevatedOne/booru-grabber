@@ -5,8 +5,8 @@
 <p align="center"><img src="data/icons/hicolor/128x128/apps/booru-grabber.png" alt="Booru Grabber icon" width="128"></p>
 
 A Linux program that searches imageboards and boorus (Danbooru, Gelbooru, e621, Pixiv, …) and downloads images
-with filenames built from their tags. It is a C++ / GTK 3 rewrite of [Grabber][upstream] by Bionus, without Qt,
-with Grabber's layout, file formats and filename syntax.
+with filenames built from their tags. It also downloads whole creators from Kemono-style archives (kemono, coomer,
+cum.st, pawchive): paste the creator's link as the search. Written in C++ with GTK 3.
 
 ![Search tab with the tag sidebar and a grid of results from safebooru.org](docs/screenshots/search.png)
 
@@ -18,9 +18,14 @@ with Grabber's layout, file formats and filename syntax.
 
 ## Features
 
-- **27 preset sites from 26 sources**: Danbooru, Gelbooru, Moebooru (yande.re, konachan), e621, Philomena
-  (Derpibooru), Shimmie, Szurubooru, Pixiv, DeviantArt, ArtStation, Reddit, Zerochan, Wallhaven, Kemono and
-  more. Add your own instance of any engine in **Sites → Add site**. `booru-grabber-cli --list-sites` prints them.
+- **33 preset sites from 24 sources**: Danbooru, Gelbooru, Moebooru (yande.re, konachan), e621, Philomena
+  (Derpibooru), Shimmie (rule34.paheal), Sankaku (Sankaku Channel, Idol Complex), FurAffinity, Pixiv, DeviantArt,
+  ArtStation, Reddit, Zerochan, Wallhaven, Kemono (kemono, coomer, pawchive), cum.st and more. Add your own
+  instance of any engine in **Sites → Add site**. `booru-grabber-cli --list-sites` prints them.
+- **Creator downloads**: on Kemono-style archives, search with a creator's link
+  (`https://kemono.cr/patreon/user/123`) to list all their posts, or a post's link for its files.
+- **Your browser session**: sites behind a sign-in, Cloudflare or DDoS-Guard check work with the cookies and
+  User-Agent of your browser, imported from a HAR capture or a cookies.txt file. See [Signed-in sites](#signed-in-and-protected-sites).
 - **Filenames from tokens**: `%artist%/%copyright%/%md5%.%ext%`, with conditionals, per-type rules for
   missing or multiple tags, custom tokens and JavaScript. See [docs/filenames.md](docs/filenames.md).
 - **Search tabs**: several sites per tab with merged results, post-filters (`width:>=1920 -rating:explicit`),
@@ -48,7 +53,7 @@ with Grabber's layout, file formats and filename syntax.
 paru -S booru-grabber-bin   # or booru-grabber-git
 ```
 
-Both can be installed next to the Qt Grabber: every file and folder is named `booru-grabber`.
+Both can be installed next to the Qt version: every file and folder is named `booru-grabber`.
 
 ### Release files
 
@@ -153,7 +158,7 @@ booru-grabber-cli -t "cat_ears rating:general" -s safebooru.org -m 3 -l ~/Pictur
 Downloaded 3, already existed 0, ignored 0, not found 0, errors 0
 ```
 
-The options are the ones of `Grabber-cli`, and its two-letter forms (`-rc`, `-rt`, `-tb`, …) still work:
+The options are those of the original Qt CLI, and its two-letter forms (`-rc`, `-rt`, `-tb`, …) still work:
 
 ```text
 $ booru-grabber-cli --help
@@ -190,14 +195,32 @@ Application Options:
   --return-images                       Return the found images (-ri)
   --download                            Download the found images
   --list-sites                          List the configured sites and their sources
+  --import-session=FILE                 Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit
   --profile=DIR                         Keep all settings and data in this directory
   --portable                            Keep settings and data next to the program
-  --import-grabber=DIR                  Import a profile of the original Grabber (e.g. ~/.config/Bionus/Grabber) and exit
+  --import-profile=DIR                  Import a profile of the original Qt program and exit
   -v, --version                         Show the version
 ```
 
-The GUI takes `--profile`, `--portable`, `--import-grabber`, `--minimize` and `-d`. Links passed to it open in a
-new search tab.
+The GUI takes `--profile`, `--portable`, `--import-profile`, `--minimize` and `-d`. Links passed to it open in a
+new search tab. Both programs ship completions for bash, zsh and fish (site names complete after `-s`).
+
+### Signed-in and protected sites
+
+Some sites only show everything, or anything, to a browser that is signed in or has passed a Cloudflare or
+DDoS-Guard check (Sankaku Channel originals, FurAffinity, pawchive). Booru Grabber can use your browser's session
+for such a site:
+
+1. Open the site in your browser, sign in if you want to, and browse a page or two.
+2. In the developer tools (<kbd>F12</kbd>) → **Network**, right-click a request → **Save all as HAR**. A
+   cookies.txt export from a browser extension works too, without the User-Agent.
+3. In **Sites → Settings → Network**, click **Import browser session…** and pick the file, or run
+   `booru-grabber-cli -s www.furaffinity.net --import-session ~/Downloads/www.furaffinity.net.har`.
+
+Only the cookies and User-Agent for that site's domain are kept, in the site's settings. A HAR file contains your
+session: keep it private and delete it afterwards. Cloudflare checks that also look at the TLS connection, like
+rule34.xxx's, still refuse Booru Grabber; rule34.xxx and gelbooru.com take your user ID and API key (from the
+site's account options page) in **Sites → Settings → Login** instead.
 
 ## Files
 
@@ -218,19 +241,22 @@ change the defaults in `/etc`.
 the same with `profile/` next to the program; a file named `portable` next to the binary, `--portable` or
 `BOORU_GRABBER_PORTABLE=1` turn this on for any build.
 
-### Coming from Grabber
+### Importing a profile of the Qt version
 
-Nothing is read from Grabber's `~/.config/Bionus/Grabber` unless you ask. **File → Import Grabber profile…** or
-`booru-grabber --import-grabber ~/.config/Bionus/Grabber` copies its settings, favorites, monitors, view-later
-and blacklist lists, MD5 database, per-site settings and tag databases. Files that would be replaced are kept
-as `.bak`, and the Grabber profile isn't changed.
+Nothing is read from the Qt version's profile (`~/.config/Bionus/Grabber`) unless you ask. **File → Import old
+profile…** or `booru-grabber --import-profile ~/.config/Bionus/Grabber` copies its settings, favorites, monitors,
+view-later and blacklist lists, MD5 database, per-site settings and tag databases. Files that would be replaced
+are kept as `.bak`, and the old profile isn't changed. Its `grabber:` post-filters and `%grabber…%` tokens become
+`app:` and `%app…%`.
 
-## Differences from Grabber 7.14
+## Differences from the Qt version 7.14
 
 - Linux only. The Windows, macOS and Android builds, the QML interface, translations and Qt themes are gone.
 - No usage statistics, updater or source registries; sources ship with the program.
 - Removed: MySQL/PostgreSQL commands (SQLite stays), the "shut down after downloads" options, and the Gfycat,
-  Hentai Cosplays, Sankaku, Slushe, Tumblr and Twitter sources, which were disabled upstream.
+  Hentai Cosplays, Slushe, Tumblr and Twitter sources, which were disabled upstream.
+- Sankaku, FurAffinity, coomer, pawchive and cum.st are back or new, Kemono search was rewritten, and the
+  `grabber:` meta-tag and `%grabber%` tokens are now `app:` and `%app%`.
 - About 20 bugs are fixed, from HTML pages truncated before parsing to endless retries and downloads looping on
   sites that ignore the page number. The full list is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -242,9 +268,9 @@ the site's side: say which source and when it last worked.
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Based on [Grabber][upstream] by Bionus and its
-contributors; the icons and site sources come from it. This project isn't affiliated with Grabber or with any
-of the sites.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). A rewrite of an [earlier Qt program][upstream] by Bionus
+and its contributors, whose icons and site sources it keeps (credited in NOTICE). Not affiliated with that
+project or with any of the sites.
 
 [upstream]: https://github.com/Bionus/imgbrd-grabber
 [releases]: https://github.com/TheElevatedOne/booru-grabber/releases

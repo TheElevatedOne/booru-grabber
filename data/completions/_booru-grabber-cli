@@ -1,0 +1,44 @@
+#compdef booru-grabber-cli
+
+_booru_grabber_sites() {
+    local -a sites
+    sites=(${(f)"$(booru-grabber-cli --list-sites 2>/dev/null | cut -f1)"})
+    _describe 'site' sites
+}
+
+_arguments -s \
+    '(- *)'{-h,--help}'[show help]' \
+    '(- *)'{-v,--version}'[show the version]' \
+    '(-t --tags)'{-t+,--tags=}'[tags to search for]:tags' \
+    '(-s --sources)'{-s+,--sources=}'[source websites]:site:_booru_grabber_sites' \
+    '(-p --page)'{-p+,--page=}'[starting page]:page' \
+    '(-m --max)'{-m+,--max=}'[maximum number of returned images]:count' \
+    '(-i --perpage)'{-i+,--perpage=}'[images per page]:count' \
+    '(-l --location)'{-l+,--location=}'[folder to save images in]:folder:_files -/' \
+    '(-f --filename)'{-f+,--filename=}'[filename format]:format' \
+    '(-u --user)'{-u+,--user=}'[username to log into the sources]:user' \
+    '(-w --password)'{-w+,--password=}'[password to log into the sources]:password' \
+    '(-b --blacklist)'{-b,--blacklist}'[download blacklisted images]' \
+    '--tags-blacklist=[tags to remove from results]:tags' \
+    '(-r --postfilter)'{-r+,--postfilter=}'[filter results]:filter' \
+    '(-n --no-duplicates)'{-n,--no-duplicates}'[remove duplicates from results]' \
+    '(-d --debug)'{-d,--debug}'[show debug messages]' \
+    '--tags-min=[minimum count for returned tags]:count' \
+    '--tags-format=[format for returned tags]:format' \
+    '--ignore-error[do not exit on error]' \
+    '--proxy=[use the given proxy]:proxy' \
+    '--no-login[disable auto login]' \
+    '(-j --json)'{-j,--json}'[output results as JSON]' \
+    '--load-details[load the details page of each result]' \
+    '--get-details=[parse the details of the given image page]:url' \
+    '--load-tag-database[load the tag database of the given sources]' \
+    '--return-count[return the total image count]' \
+    '--return-tags[return the tags of a search]' \
+    '--return-pure-tags[return the tag list of the sources]' \
+    '--return-images[return the found images]' \
+    '--download[download the found images]' \
+    '--list-sites[list the configured sites]' \
+    '--profile=[keep all settings and data in this directory]:folder:_files -/' \
+    '--portable[keep settings and data next to the program]' \
+    '--import-profile=[import a profile of the original Qt program]:folder:_files -/' \
+    '--import-session=[use your browser session for the -s sites]:file:_files -g "*.(har|txt|json)"'

@@ -1,4 +1,4 @@
-// Filename formats, ported from the original Grabber test suite (filename-test.cpp)
+// Filename formats, ported from the original Qt program test suite (filename-test.cpp)
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/filename.hpp"

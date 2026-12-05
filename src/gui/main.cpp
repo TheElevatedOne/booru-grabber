@@ -26,7 +26,7 @@ namespace {
 
 struct GuiOptions {
     gchar* profile = nullptr;
-    gchar* importGrabber = nullptr;
+    gchar* importProfile = nullptr;
     gchar* screenshot = nullptr;
     gchar* screenshotPage = nullptr;
     gint screenshotDelay = 3;
@@ -198,7 +198,7 @@ int main(int argc, char** argv) {
     GOptionEntry entries[] = {
         {"profile", 0, 0, G_OPTION_ARG_FILENAME, &g_opts.profile, "Keep all settings and data in this directory", "DIR"},
         {"portable", 0, 0, G_OPTION_ARG_NONE, &g_opts.portable, "Keep settings and data next to the program", nullptr},
-        {"import-grabber", 0, 0, G_OPTION_ARG_FILENAME, &g_opts.importGrabber, "Import a profile of the original Grabber first", "DIR"},
+        {"import-profile", 0, 0, G_OPTION_ARG_FILENAME, &g_opts.importProfile, "Import a profile of the original Qt program first", "DIR"},
         {"minimize", 0, 0, G_OPTION_ARG_NONE, &g_opts.minimize, "Start minimized", nullptr},
         {"debug", 'd', 0, G_OPTION_ARG_NONE, &g_opts.debug, "Print debug messages", nullptr},
         {"screenshot", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME, &g_opts.screenshot, "Save a screenshot of the window and quit", "FILE"},
@@ -229,9 +229,9 @@ int main(int argc, char** argv) {
     logger.setLogFile(buildPath(paths::stateDir(), "logs/main.log"));
     log("Booru Grabber " BG_VERSION " starting; config in " + paths::configDir() + ", data in " + paths::dataDir(), LogLevel::Info);
 
-    if(g_opts.importGrabber) {
-        int n = importGrabberProfile(g_opts.importGrabber);
-        if(n < 0) fprintf(stderr, "booru-grabber: no Grabber profile in %s\n", g_opts.importGrabber);
+    if(g_opts.importProfile) {
+        int n = importOldProfile(g_opts.importProfile);
+        if(n < 0) fprintf(stderr, "booru-grabber: no profile (settings.ini) in %s\n", g_opts.importProfile);
     }
 
     // Separate profiles (and portable copies) run as separate instances
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
     g_object_unref(gtkApp);
 
     if(!pendingImport.empty()) {
-        int n = importGrabberProfile(pendingImport);
+        int n = importOldProfile(pendingImport);
         log("Imported " + std::to_string(n) + " files, restarting", LogLevel::Info);
         std::string exe = paths::executable();
         std::vector<char*> args{exe.data()};

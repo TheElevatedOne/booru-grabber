@@ -1,0 +1,11 @@
+#compdef booru-grabber
+
+_arguments -s \
+    '(- *)'{-h,--help}'[show help]' \
+    '(- *)--help-all[show all help options]' \
+    '(- *)'{-v,--version}'[show the version]' \
+    '--profile=[keep all settings and data in this directory]:folder:_files -/' \
+    '--portable[keep settings and data next to the program]' \
+    '--import-profile=[import a profile of the original Qt program first]:folder:_files -/' \
+    '--minimize[start minimized]' \
+    '(-d --debug)'{-d,--debug}'[print debug messages]'

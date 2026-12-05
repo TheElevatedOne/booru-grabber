@@ -82,6 +82,7 @@ public:
     const StringList& sources() const { return m_sources; }
     nlohmann::json identity(bool withId = false) const;
     const std::string& pageUrl() const { return m_pageUrl; }
+    int position() const { return m_position; }
     const std::string& parentUrl() const { return m_parentUrl; }
     std::string url(SizeType size = SizeType::Full) const;
     std::string fileUrl() const { return size(SizeType::Full).url; }
@@ -152,7 +153,7 @@ private:
     Profile* m_profile = nullptr;
     std::shared_ptr<Site> m_site;
     unsigned long long m_id = 0;
-    std::string m_md5, m_name, m_pageUrl, m_parentUrl, m_extension;
+    std::string m_md5, m_name, m_pageUrl, m_detailsUrl, m_parentUrl, m_extension;
     StringList m_search, m_sources, m_extensions;
     nlohmann::json m_identity = nlohmann::json::object();
     std::map<std::string, Var> m_data;

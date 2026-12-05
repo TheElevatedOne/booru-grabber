@@ -1,5 +1,5 @@
 pkgbase = booru-grabber-bin
-	pkgdesc = Imageboard/booru downloader with powerful file naming, GTK 3 rewrite of Grabber (prebuilt)
+	pkgdesc = Imageboard/booru downloader with powerful file naming (prebuilt)
 	pkgver = 1.0.0
 	pkgrel = 1
 	url = https://github.com/TheElevatedOne/booru-grabber
@@ -25,7 +25,6 @@ pkgbase = booru-grabber-bin
 	optdepends = ffmpeg: WebM to MP4 and ugoira conversion
 	optdepends = imagemagick: image format conversion
 	provides = booru-grabber=1.0.0
-	provides = imgbrd-grabber
 	conflicts = booru-grabber
 	options = !debug
 	options = !strip

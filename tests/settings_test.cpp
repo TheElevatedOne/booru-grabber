@@ -1,4 +1,4 @@
-// QSettings INI compatibility (profiles and site defaults.ini of the original Grabber)
+// QSettings INI compatibility (profiles and site defaults.ini of the original Qt program)
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/settings.hpp"

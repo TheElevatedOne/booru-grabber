@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <set>
 
+#include "core/browsersession.hpp"
 #include "core/external.hpp"
 #include "core/logger.hpp"
 #include "core/net.hpp"
@@ -505,7 +506,7 @@ void Profile::loadLists() {
         for(auto& line : readLines(wordsFile))
             for(auto& w : split(line, ' ', true)) words.insert(w);
     for(auto& f : m_favorites) words.insert(f.name);
-    for(const char* s : {"grabber:alreadyExists", "grabber:inMd5List", "grabber:downloaded", "grabber:favorited", "grabber:monitored"})
+    for(const char* s : {"app:alreadyExists", "app:inMd5List", "app:downloaded", "app:favorited", "app:monitored"})
         words.insert(s);
     m_autoComplete.assign(words.begin(), words.end());
 
@@ -715,6 +716,24 @@ void Profile::addHistory(const SearchQuery& query, const StringList& sites) {
 void Profile::clearHistory() {
     m_history.clear();
     historyChanged.emit();
+}
+
+}  // namespace bg
+
+namespace bg {
+
+std::shared_ptr<Site> Profile::siteForLink(const std::string& link) const {
+    if(!isUrl(link)) return nullptr;
+    std::string host = toLower(urlHost(link));
+    if(host.empty()) return nullptr;
+    std::string base = baseDomain(host);
+    std::shared_ptr<Site> sameBase;
+    for(auto& [url, site] : m_sites) {
+        std::string siteHost = toLower(site->host());
+        if(siteHost == host) return site;
+        if(!sameBase && baseDomain(siteHost) == base) sameBase = site;
+    }
+    return sameBase;
 }
 
 }  // namespace bg

@@ -82,7 +82,7 @@ private:
 
 class Context {
 public:
-    // helperFile: optional helper.js evaluated after the native Grabber/console objects are set up
+    // helperFile: optional helper.js evaluated after the native BooruGrabber/console objects are set up
     explicit Context(const std::string& helperFile = "");
     ~Context();
     Context(const Context&) = delete;

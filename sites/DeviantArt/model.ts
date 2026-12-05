@@ -25,7 +25,7 @@ function parseSearch(search: string): { query: string, order?: number } {
 
 function completeImage(img: IImage): IImage {
     if (!img.id && img.page_url) {
-        img.id = Grabber.regexToConst("id", "-(?<id>\\d+)$", img.page_url);
+        img.id = BooruGrabber.regexToConst("id", "-(?<id>\\d+)$", img.page_url);
     }
     return img;
 }
@@ -71,8 +71,8 @@ export const source: ISource = {
                     return "//backend.deviantart.com/rss.xml?type=deviation&q=" + encodeURIComponent(parsed.query) + order + "&offset=" + offset;
                 },
                 parse: (src: string): IParsedSearch => {
-                    const parsed = Grabber.parseXML(src);
-                    const data = Grabber.makeArray(parsed.rss.channel.item);
+                    const parsed = BooruGrabber.parseXML(src);
+                    const data = BooruGrabber.makeArray(parsed.rss.channel.item);
 
                     const images: IImage[] = [];
                     for (const image of data) {
@@ -117,9 +117,9 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedSearch => {
                     return {
-                        images: Grabber.regexToImages('<section.*?<a data-hook="deviation_link" href="(?<page_url>[^"]+)"[^>]*>.*?<img[^>]+src="(?<preview_url>[^"]+)"[^>]*>.*?<h2[^<]*>(?<name>[^<]+)</h2>', src).map(completeImage),
-                        tags: Grabber.regexToTags('<a href="[^"]*/search/deviations\\?q=[^"]+" data-tag="(?<name>[^"]+)"[^>]*>[^<]+</a>', src),
-                        imageCount: Grabber.regexToConst("count", '>(?<count>\\d+) results<', src),
+                        images: BooruGrabber.regexToImages('<section.*?<a data-hook="deviation_link" href="(?<page_url>[^"]+)"[^>]*>.*?<img[^>]+src="(?<preview_url>[^"]+)"[^>]*>.*?<h2[^<]*>(?<name>[^<]+)</h2>', src).map(completeImage),
+                        tags: BooruGrabber.regexToTags('<a href="[^"]*/search/deviations\\?q=[^"]+" data-tag="(?<name>[^"]+)"[^>]*>[^<]+</a>', src),
+                        imageCount: BooruGrabber.regexToConst("count", '>(?<count>\\d+) results<', src),
                     };
                 },
             },
@@ -132,10 +132,10 @@ export const source: ISource = {
                         return { error: "You must login to download this file" };
                     }
                     const imageUrl =
-                        Grabber.regexToConst("url", '<a [^>]*href="(?<url>[^"]+)" [^>]*aria-label="Free download"', src)?.replace(/&amp;/g, "&") || // Download link (SWF...)
-                        Grabber.regexToConst("url", '<img [^>]*aria-hidden="true"[^>]+src="(?<url>[^"]+)"', src); // Full-size image
+                        BooruGrabber.regexToConst("url", '<a [^>]*href="(?<url>[^"]+)" [^>]*aria-label="Free download"', src)?.replace(/&amp;/g, "&") || // Download link (SWF...)
+                        BooruGrabber.regexToConst("url", '<img [^>]*aria-hidden="true"[^>]+src="(?<url>[^"]+)"', src); // Full-size image
                     return {
-                        tags: Grabber.regexToTags('<a [^>]*href="[^"]*/tag/(?<name>[^"]+)"', src),
+                        tags: BooruGrabber.regexToTags('<a [^>]*href="[^"]*/tag/(?<name>[^"]+)"', src),
                         imageUrl,
                     };
                 },

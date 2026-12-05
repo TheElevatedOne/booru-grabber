@@ -122,6 +122,8 @@ public:
     Source* source(const std::string& name) const;
     const std::map<std::string, std::shared_ptr<Site>>& sites() const { return m_sites; }
     std::shared_ptr<Site> site(const std::string& url) const;
+    // The configured site a pasted link belongs to (same host, else same base domain), or nullptr
+    std::shared_ptr<Site> siteForLink(const std::string& link) const;
     std::vector<std::shared_ptr<Site>> filteredSites(const StringList& urls) const;
     std::shared_ptr<Site> addSite(Source* source, const std::string& url);
     void removeSite(const std::string& url);

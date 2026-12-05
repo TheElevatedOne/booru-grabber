@@ -8,7 +8,7 @@ function buildImage(raw: any): IImage {
         "createdAt": "created_at",
     };
 
-    const img = Grabber.mapFields(raw, map);
+    const img = BooruGrabber.mapFields(raw, map);
     img.rating = raw.hide_as_adult ? "explicit" : "safe";
     img.preview_url = raw.smaller_square_cover_url || raw.cover?.thumb_url;
     img.authorid = raw.user_id || raw.user?.id;
@@ -30,7 +30,7 @@ function buildGalleryImage(raw: any, base: IImage): IImage {
         "name": "title",
     };
 
-    const asset = Grabber.mapFields(raw, map);
+    const asset = BooruGrabber.mapFields(raw, map);
     if (raw.asset_type === "video" || raw.asset_type === "video_clip") {
         delete asset.file_url;
     } else {
@@ -63,7 +63,7 @@ export const source: ISource = {
             maxLimit: 1000,
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions): IError | string => {
-                    const search = Grabber.parseSearchQuery(query.search, meta);
+                    const search = BooruGrabber.parseSearchQuery(query.search, meta);
                     if (search.query) {
                         /*const url = "/api/v2/search/projects.json";
                         const data = {

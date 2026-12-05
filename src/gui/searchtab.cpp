@@ -279,6 +279,10 @@ void SearchTab::search(int page) {
         q.gallery = m_gallery;
     else
         q.tags = split(query(), ' ', true);
+    // A pasted link (a creator page, a post) is searched on the site it belongs to
+    if(!m_gallery && q.tags.size() == 1)
+        if(auto linked = profile->siteForLink(q.tags[0]))
+            if(m_sites != StringList{linked->url()}) setSites({linked->url()});
     auto sites = profile->filteredSites(m_sites);
     if(sites.empty()) {
         gtk_label_set_text(GTK_LABEL(m_status), "No valid site selected");

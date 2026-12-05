@@ -36,7 +36,7 @@ function parseSearch(search: string): { mode: string, tags: string[], bookmarks?
         "tc": "title_and_caption",
     };
 
-    const parsed = Grabber.parseSearchQuery(search, meta);
+    const parsed = BooruGrabber.parseSearchQuery(search, meta);
     const mode = modes[parsed.mode];
     const bookmarks = parsed.bookmarks;
     const user = parsed.user;
@@ -96,7 +96,7 @@ function parseImage(image: any, fromGallery: boolean): IImage {
         "author": "user.name",
     };
 
-    const img = Grabber.mapFields(image, map);
+    const img = BooruGrabber.mapFields(image, map);
     img.identity = {"id": img["id"]};
     if (image["age_limit"] === "all-age") {
         img.rating = "safe";

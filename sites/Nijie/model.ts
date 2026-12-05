@@ -69,7 +69,7 @@ export const source: ISource = {
             forcedLimit: 48,
             search: {
                 url: (query: ISearchQuery): string | IError => {
-                    const search = Grabber.parseSearchQuery(query.search, meta);
+                    const search = BooruGrabber.parseSearchQuery(query.search, meta);
                     if (search.user) {
                         if (search.type === "doujin") {
                             return "/members_dojin.php?id=" + search.user;
@@ -83,8 +83,8 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedSearch | IError => {
                     return {
-                        images: Grabber.regexToImages('<div class="nijie[^"]*"[^>]*>(?<additional>.+?)<img class="mozamoza ngtag" illust_id="(?<id>[^"]+)" user_id="(?<author_id>[^"]+)" itemprop="image" src="(?<preview_url>[^"]+)" alt="(?<name>[^"]+)"', src).map(completeImage),
-                        imageCount: Grabber.countToInt(Grabber.regexToConst("count", '<p class="mem-indent float-left">.*?<em>(?<count>[\\d,.]+)', src)),
+                        images: BooruGrabber.regexToImages('<div class="nijie[^"]*"[^>]*>(?<additional>.+?)<img class="mozamoza ngtag" illust_id="(?<id>[^"]+)" user_id="(?<author_id>[^"]+)" itemprop="image" src="(?<preview_url>[^"]+)" alt="(?<name>[^"]+)"', src).map(completeImage),
+                        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", '<p class="mem-indent float-left">.*?<em>(?<count>[\\d,.]+)', src)),
                     };
                 },
             },
@@ -93,7 +93,7 @@ export const source: ISource = {
                     return "/view_popup.php?id=" + query.id;
                 },
                 parse: (src: string): IParsedGallery => {
-                    const images = Grabber.regexToImages('<div id="diff_\\d*"[^>]*>.*?<img src="(?<file_url>[^"]+)"', src).map(completeImage);
+                    const images = BooruGrabber.regexToImages('<div id="diff_\\d*"[^>]*>.*?<img src="(?<file_url>[^"]+)"', src).map(completeImage);
                     return {
                         images,
                         pageCount: 1,
@@ -106,13 +106,13 @@ export const source: ISource = {
                     return "/view.php?id=" + id;
                 },
                 parse: (src: string): IParsedDetails | IError => {
-                    let imageUrl = Grabber.regexToConst("url", '<div id="gallery_open">.+?<a [^>]*href="(?<url>[^"]+)"', src);
+                    let imageUrl = BooruGrabber.regexToConst("url", '<div id="gallery_open">.+?<a [^>]*href="(?<url>[^"]+)"', src);
                     if (!imageUrl || imageUrl.includes("view_popup.php")) {
-                        imageUrl = Grabber.regexToConst("url", '<div id="gallery_open">.+?<img class="mozamoza ngtag" [^>]*src="(?<url>[^"]+)"', src);
+                        imageUrl = BooruGrabber.regexToConst("url", '<div id="gallery_open">.+?<img class="mozamoza ngtag" [^>]*src="(?<url>[^"]+)"', src);
                     }
 
                     return {
-                        tags: Grabber.regexToTags('<span class="tag_name"><a[^>]*>(?<name>[^<]+)</a></span>', src),
+                        tags: BooruGrabber.regexToTags('<span class="tag_name"><a[^>]*>(?<name>[^<]+)</a></span>', src),
                         imageUrl,
                     };
                 },

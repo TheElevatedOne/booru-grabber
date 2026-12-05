@@ -37,16 +37,16 @@ export const source: ISource = {
                     return "/index.php?r=posts/index&q=" + search + (page === 0 ? '' : "&page=" + page);
                 },
                 parse: (src: string): IParsedSearch => {
-                    const pageMatch = Grabber.regexMatch('<div class="pagination">\\W*(?:<[ab].*>.*<\\/[ab]>\\W*)*(?:<[ab] href="[^"]+page=(?<page_arg>\\d+)".*>.*<\\/[ab]>|<[ab].*>(?<page_real>\\d+)<\\/[ab]>)\\s*<\\/div>', src);
+                    const pageMatch = BooruGrabber.regexMatch('<div class="pagination">\\W*(?:<[ab].*>.*<\\/[ab]>\\W*)*(?:<[ab] href="[^"]+page=(?<page_arg>\\d+)".*>.*<\\/[ab]>|<[ab].*>(?<page_real>\\d+)<\\/[ab]>)\\s*<\\/div>', src);
                     const pageCount = pageMatch && "page_arg" in pageMatch
                         ? parseInt(pageMatch["page_arg"], 10) + 1
                         : pageMatch && "page_real" in pageMatch
                             ? parseInt(pageMatch["page_real"], 10)
                             : undefined;
                     return {
-                        images: Grabber.regexToImages('<a id="(?<id>\\d+)" href="[^"]+"><img +src="(?<preview_url>[^"]*thumbnail_(?<md5>[^.]+)\\.[^"]+)" title=" *(?<tags>[^"]*)" .+?</a></div>', src).map(completeImage),
+                        images: BooruGrabber.regexToImages('<a id="(?<id>\\d+)" href="[^"]+"><img +src="(?<preview_url>[^"]*thumbnail_(?<md5>[^.]+)\\.[^"]+)" title=" *(?<tags>[^"]*)" .+?</a></div>', src).map(completeImage),
                         pageCount,
-                        tags: Grabber.regexToTags('<li[^>]*(?:\\sclass="(?<type>[^"]+)-tag")[^>]*>(?:&nbsp;|\\s)*<a[^>]*>\\+</a>(?:&nbsp;|\\s)*<a [^>]*>-</a>(?:&nbsp;|\\s)*(?:<span [^>]*>\\? <a[^>]*>(?<name>[^<]+)</a> (?<count>\\d+)</span>|<a[^>]*>(?<name_2>[^<]+)</a>\\s*<small[^>]*>(?<count_2>\\d+)</small>)</li>', src),
+                        tags: BooruGrabber.regexToTags('<li[^>]*(?:\\sclass="(?<type>[^"]+)-tag")[^>]*>(?:&nbsp;|\\s)*<a[^>]*>\\+</a>(?:&nbsp;|\\s)*<a [^>]*>-</a>(?:&nbsp;|\\s)*(?:<span [^>]*>\\? <a[^>]*>(?<name>[^<]+)</a> (?<count>\\d+)</span>|<a[^>]*>(?<name_2>[^<]+)</a>\\s*<small[^>]*>(?<count_2>\\d+)</small>)</li>', src),
                     };
                 },
             },
@@ -56,8 +56,8 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedDetails => {
                     return {
-                        tags: Grabber.regexToTags('<li class="(?<type>[^"]+)-tag"[^>]*><a href="[^"]*"[^>]*>(?<name>[^<]+)</a> <small[^>]*>(?<count>\\d+)</small></li>', src),
-                        imageUrl: Grabber.regexToConst("url", '<a href="(?<url>[^"]+)"><li[^>]*>Original</li></a>', src),
+                        tags: BooruGrabber.regexToTags('<li class="(?<type>[^"]+)-tag"[^>]*><a href="[^"]*"[^>]*>(?<name>[^<]+)</a> <small[^>]*>(?<count>\\d+)</small></li>', src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<a href="(?<url>[^"]+)"><li[^>]*>Original</li></a>', src),
                     };
                 },
             },

@@ -65,7 +65,7 @@ export const source: ISource = {
             forcedLimit: 25,
             search: {
                 url: (query: ISearchQuery): string => {
-                    const search = Grabber.parseSearchQuery(query.search, meta);
+                    const search = BooruGrabber.parseSearchQuery(query.search, meta);
                     if (search.query.length > 0) {
                         return "/api/galleries/search?page=" + query.page + "&sort=" + search.sort + "&query=" + encodeURIComponent(search.query);
                     }
@@ -136,7 +136,7 @@ export const source: ISource = {
             forcedLimit: 25,
             search: {
                 url: (query: ISearchQuery): string => {
-                    const search = Grabber.parseSearchQuery(query.search, meta);
+                    const search = BooruGrabber.parseSearchQuery(query.search, meta);
                     if (search.query.length > 0) {
                         return "/search/?page=" + query.page + "&sort=" + search.sort + "&q=" + encodeURIComponent(search.query);
                     }
@@ -146,12 +146,12 @@ export const source: ISource = {
                     return "/?page=" + query.page;
                 },
                 parse: (src: string): IParsedSearch => {
-                    const matches = Grabber.regexMatches('<div class="gallery" data-tags="(?<tag_ids>[0-9 ]+)"><a href="(?<page_url>/g/(?<id>[0-9]+)/)" class="cover"[^>]*><img[^>]*><noscript><img src="(?<preview_url>[^"]+)" width="(?<preview_width>[0-9]+)" height="(?<preview_height>[0-9]+)"[^>]*></noscript><div class="caption">(?<name>[^<]+)</div>', src);
+                    const matches = BooruGrabber.regexMatches('<div class="gallery" data-tags="(?<tag_ids>[0-9 ]+)"><a href="(?<page_url>/g/(?<id>[0-9]+)/)" class="cover"[^>]*><img[^>]*><noscript><img src="(?<preview_url>[^"]+)" width="(?<preview_width>[0-9]+)" height="(?<preview_height>[0-9]+)"[^>]*></noscript><div class="caption">(?<name>[^<]+)</div>', src);
                     const images = matches.map(makeGallery);
                     return {
                         images,
-                        pageCount: Grabber.regexToConst("page", '<a href="[^"]+page=(?<page>[0-9]+)[^"]*" class="last">', src),
-                        imageCount: Grabber.countToInt(Grabber.regexToConst("count", "<h2>(?<count>[0-9,]+) Results</h2>", src)),
+                        pageCount: BooruGrabber.regexToConst("page", '<a href="[^"]+page=(?<page>[0-9]+)[^"]*" class="last">', src),
+                        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", "<h2>(?<count>[0-9,]+) Results</h2>", src)),
                     };
                 },
             },
@@ -160,12 +160,12 @@ export const source: ISource = {
                     return "/g/" + query.id + "/";
                 },
                 parse: (src: string): IParsedGallery => {
-                    const matches = Grabber.regexMatches('<a class="gallerythumb"[^>]*>\\s*<img[^>]*><noscript><img src="(?<preview_url>[^"]+)" width="(?<preview_width>[0-9]+)" height="(?<preview_height>[0-9]+)"[^>]*>', src);
+                    const matches = BooruGrabber.regexMatches('<a class="gallerythumb"[^>]*>\\s*<img[^>]*><noscript><img src="(?<preview_url>[^"]+)" width="(?<preview_width>[0-9]+)" height="(?<preview_height>[0-9]+)"[^>]*>', src);
                     const images = matches.map(makeImage);
                     return {
                         images,
                         pageCount: 1,
-                        imageCount: Grabber.countToInt(Grabber.regexToConst("count", '<p class="gpc">Showing [0-9,]+ - [0-9,]+ of (?<count>[0-9,]+) images</p>', src)),
+                        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", '<p class="gpc">Showing [0-9,]+ - [0-9,]+ of (?<count>[0-9,]+) images</p>', src)),
                     };
                 },
             },

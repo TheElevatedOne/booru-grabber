@@ -184,7 +184,7 @@ static void applyTransforms(StringMap& d, std::map<std::string, Var>& data, TagL
 }
 
 static bool inRange(int w, int h, int lo, int hi) { return std::max(w, h) >= lo && std::max(w, h) <= hi; }
-// Same rules as Grabber's isBigger(): sources often give only a width (or only a height) for their medias
+// Same rules as the original isBigger(): sources often give only a width (or only a height) for their medias
 static bool bigger(int w1, int h1, int w2, int h2) {
     if(w1 > 0 && h1 > 0 && w2 <= 0 && h2 <= 0) return true;  // unknown sizes are the smallest
     if(w1 > 0 && h1 > 0 && w2 > 0 && h2 > 0) return w1 > w2 && h1 > h2;
@@ -341,10 +341,24 @@ Image::Image(std::shared_ptr<Site> site, const RawImage& raw, Profile* profile, 
 
 void Image::init() {
     if(m_site) {
+        // Details are loaded from the details API's own endpoint (often JSON); the page URL shown to the
+        // user and used by %url_page% is the web page, from the HTML API when the source has one
+        SiteInfo info = m_site->info();
+        Api* api = m_site->detailsApi();
+        if(api) {
+            PageUrl u = api->detailsUrl(m_id, m_md5, m_identity, info);
+            if(u.error.empty() && !u.url.empty()) m_detailsUrl = m_site->fixUrl(u.url);
+        }
         if(m_pageUrl.empty()) {
-            if(Api* api = m_site->detailsApi()) m_pageUrl = api->detailsUrl(m_id, m_md5, m_identity, m_site->info()).url;
+            Api* html = m_site->source()->api("Html");
+            if(html && html != api && html->canLoadDetails()) {
+                PageUrl u = html->detailsUrl(m_id, m_md5, m_identity, info);
+                if(u.error.empty()) m_pageUrl = u.url;
+            }
+            if(m_pageUrl.empty()) m_pageUrl = m_detailsUrl;
         }
         m_pageUrl = m_site->fixUrl(m_pageUrl);
+        if(m_detailsUrl.empty()) m_detailsUrl = m_pageUrl;
     }
     static const StringList defStatic{"jpg", "png", "gif", "jpeg", "webm", "swf", "mp4"};
     static const StringList defAnimated{"mp4", "webm", "gif", "jpg", "png", "jpeg", "swf"};
@@ -704,10 +718,10 @@ TokenMap Image::generateTokens() const {
         t[key] = Token(Var(matched));
     }
 
-    // Grabber meta-tags, expensive so lazy
+    // App meta-tags (app:downloaded...), expensive so lazy
     Profile* profile = m_profile;
     TokenMap snapshot = t;
-    t["grabber"] = Token([profile, snapshot]() {
+    t["app"] = Token([profile, snapshot]() {
         Settings& s = profile->settings();
         Filename filename(s.get("Save/filename"));
         StringList paths = filename.path(snapshot, &s, profile->savePath(), 0, Filename::Full);
@@ -735,8 +749,8 @@ TokenMap Image::generateTokens() const {
             }
         return Var(metas);
     });
-    t["grabber_branch"] = Token(Var("release"));
-    t["grabber_version"] = Token(Var(BG_VERSION));
+    t["app_branch"] = Token(Var("release"));
+    t["app_version"] = Token(Var(BG_VERSION));
     return t;
 }
 
@@ -745,15 +759,15 @@ TokenMap Image::generateTokens() const {
 void Image::loadDetails(std::function<void(LoadResult)> done, bool rateLimit) {
     if(done) m_detailsWaiters.push_back(std::move(done));
     if(m_detailsLoading && !rateLimit) return;
-    if(m_detailsLoaded || m_pageUrl.empty() || !m_site) {
+    if(m_detailsLoaded || m_detailsUrl.empty() || !m_site) {
         finishDetails(LoadResult::Ok);
         return;
     }
-    log("Loading image details from `" + m_pageUrl + "`", LogLevel::Info);
+    log("Loading image details from `" + m_detailsUrl + "`", LogLevel::Info);
     m_detailsLoading = true;
     std::weak_ptr<Image> weak = weak_from_this();
     if(m_detailsReply) m_detailsReply->abort();
-    m_detailsReply = m_site->get(m_pageUrl, rateLimit ? QueryType::Retry : QueryType::Details, [weak](const net::Response& r) {
+    m_detailsReply = m_site->get(m_detailsUrl, rateLimit ? QueryType::Retry : QueryType::Details, [weak](const net::Response& r) {
         if(auto self = weak.lock()) self->parseDetails(r);
     });
 }
@@ -781,7 +795,7 @@ void Image::parseDetails(const net::Response& r) {
         return;
     }
     if(r.isCloudflare()) {
-        log("Cloudflare wall for '" + m_pageUrl + "'", LogLevel::Error);
+        log("Cloudflare check for '" + m_detailsUrl + "': import your browser session in the site settings", LogLevel::Error);
         finishDetails(LoadResult::CloudflareError);
         return;
     }

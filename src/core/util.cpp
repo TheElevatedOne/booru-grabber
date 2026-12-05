@@ -280,7 +280,7 @@ std::string sprintf(const char* fmt, ...) {
 }
 
 // Splits a command line, supporting both quote styles and backslash escapes.
-// Triple quotes produce a literal quote character, like the original Grabber.
+// Triple quotes produce a literal quote character, like the original Qt program.
 StringList splitCommand(const std::string& command) {
     StringList args;
     std::string tmp;

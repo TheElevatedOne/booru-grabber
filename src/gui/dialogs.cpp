@@ -305,10 +305,10 @@ void showAbout(GtkWindow* parent) {
     gtk_about_dialog_set_program_name(GTK_ABOUT_DIALOG(d), BG_APP_NAME);
     gtk_about_dialog_set_version(GTK_ABOUT_DIALOG(d), BG_VERSION);
     gtk_about_dialog_set_comments(GTK_ABOUT_DIALOG(d),
-                                  "Imageboard/booru downloader with powerful file naming.\nGTK 3 rewrite of Grabber by Bionus.");
+                                  "Imageboard/booru downloader with powerful file naming.");
     gtk_about_dialog_set_website(GTK_ABOUT_DIALOG(d), BG_HOMEPAGE);
     gtk_about_dialog_set_license_type(GTK_ABOUT_DIALOG(d), GTK_LICENSE_APACHE_2_0);
-    const char* authors[] = {"Bionus and the Grabber contributors (original program and site sources)", "TheElevatedOne (GTK rewrite)", nullptr};
+    const char* authors[] = {"TheElevatedOne", "Bionus and contributors (original Qt program and site sources)", nullptr};
     gtk_about_dialog_set_authors(GTK_ABOUT_DIALOG(d), authors);
     GdkPixbuf* logo = appIcon(128);
     if(logo) {
@@ -483,15 +483,15 @@ void tagLoaderDialog(GtkWindow* parent) {
     gtk_widget_destroy(d);
 }
 
-void importGrabberDialog(GtkWindow* parent) {
+void importOldProfileDialog(GtkWindow* parent) {
     std::string def = buildPath(g_get_user_config_dir(), "Bionus/Grabber");
-    std::string folder = chooseFolder(parent, "Profile folder of the original Grabber (contains settings.ini)", isDir(def) ? def : g_get_home_dir());
+    std::string folder = chooseFolder(parent, "Profile folder of the original Qt program (contains settings.ini)", isDir(def) ? def : g_get_home_dir());
     if(folder.empty()) return;
     if(!fileExists(buildPath(folder, "settings.ini"))) {
-        message(parent, "Not a Grabber profile", folder + " does not contain a settings.ini file.", GTK_MESSAGE_ERROR);
+        message(parent, "Not a profile folder", folder + " does not contain a settings.ini file.", GTK_MESSAGE_ERROR);
         return;
     }
-    if(!confirm(parent, "Import this Grabber profile?",
+    if(!confirm(parent, "Import this profile?",
                 "Settings, favorites, lists, the MD5 database and per-site settings are copied from\n" + folder +
                     "\n\nFiles they replace are kept with a .bak suffix. The application restarts to load them."))
         return;

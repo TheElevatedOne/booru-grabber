@@ -123,7 +123,10 @@ public:
 
     PageUrl pageUrl(const std::string& search, int page, int limit, const PageInformation& last, const SiteInfo& site) const;
     bool parsePageErrors() const { return jsConst("search.parseErrors").toBool(); }
-    ParsedPage parsePage(const std::string& source, int status, int first, const SiteInfo& site) const;
+    // The search URL builder understands pasted site URLs (creator pages...), instead of loading them as-is
+    bool searchHandlesUrls() const { return jsConst("search.urls").toBool(); }
+    // url: the loaded page, passed to the source as parse()'s third argument (cursor paging)
+    ParsedPage parsePage(const std::string& source, int status, int first, const SiteInfo& site, const std::string& url = "") const;
 
     PageUrl galleryUrl(const std::string& id, const std::string& md5, const nlohmann::json& identity, int page, int limit,
                        const SiteInfo& site) const;

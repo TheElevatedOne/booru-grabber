@@ -4,7 +4,7 @@ pkgname=booru-grabber-git
 _pkgname=booru-grabber
 pkgver=1.0.0_r0_g0000000
 pkgrel=1
-pkgdesc='Imageboard/booru downloader with powerful file naming, GTK 3 rewrite of Grabber (git version)'
+pkgdesc='Imageboard/booru downloader with powerful file naming (git version)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/TheElevatedOne/booru-grabber'
 license=('Apache-2.0')
@@ -16,7 +16,7 @@ optdepends=('gst-plugins-good: WebM (VP8/VP9) video playback'
             'perl-image-exiftool: write metadata into downloaded files'
             'ffmpeg: WebM to MP4 and ugoira conversion'
             'imagemagick: image format conversion')
-provides=("$_pkgname" 'imgbrd-grabber')
+provides=("$_pkgname")
 conflicts=("$_pkgname")
 backup=('etc/booru-grabber/settings.ini')
 source=("$_pkgname::git+$url.git"
@@ -26,7 +26,7 @@ sha256sums=('SKIP'
 
 pkgver() {
   cd "$_pkgname"
-  # Only the rewrite's bare version tags (1.0.0); Grabber's v7.x tags would sort above them
+  # Only the rewrite's bare version tags (1.0.0); the old Qt program's v7.x tags would sort above them
   if git describe --tags --match '[0-9]*' >/dev/null 2>&1; then
     git describe --long --tags --abbrev=7 --match '[0-9]*' | sed 's/\([^-]*-g\)/r\1/;s/-/_/g'
   else

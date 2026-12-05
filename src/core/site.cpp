@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "config.hpp"
+#include "core/browsersession.hpp"
 #include "core/logger.hpp"
 #include "core/page.hpp"
 #include "core/paths.hpp"
@@ -259,7 +260,7 @@ private:
 
     void postToken(const std::string& body, const std::string& contentType, const StringMap& headers, bool isRefresh) {
         net::Request req;
-        req.url = m_site->fixUrl(m_auth->tokenUrl);
+        req.url = m_site->fixUrl(m_site->setting("login/tokenUrl", m_auth->tokenUrl));
         req.method = "POST";
         req.body = body;
         req.contentType = contentType;
@@ -710,6 +711,31 @@ std::shared_ptr<net::Reply> Site::post(const std::string& url, const std::string
     req.body = body;
     req.contentType = contentType;
     return m_scheduler.enqueue((int)type, std::move(req), std::move(cb));
+}
+
+std::string Site::importBrowserSession(const std::string& file, int* cookieCount) {
+    BrowserSession b = readBrowserSession(file, host());
+    if(!b.error.empty()) return b.error;
+    // Replace the stored cookies of the same names, keep the others
+    std::map<std::string, std::string> merged;
+    auto nameOf = [](const std::string& c) { return trim(c.substr(0, c.find('='))); };
+    for(auto& c : m_settings->getList("cookies")) merged[nameOf(c)] = c;
+    for(auto& c : b.cookies) merged[nameOf(c)] = c;
+    StringList cookies;
+    for(auto& [k, v] : merged) cookies.push_back(v);
+    m_settings->setList("cookies", cookies);
+    // Cloudflare clearance cookies only work with the browser's User-Agent
+    if(!b.userAgent.empty()) {
+        m_settings->set("Headers/User-Agent", b.userAgent);
+        m_userAgent = b.userAgent;
+    }
+    m_settings->sync();
+    for(auto& c : b.cookies) net::Session::instance().addCookie(host(), c);
+    if(cookieCount) *cookieCount = (int)b.cookies.size();
+    log("[" + url() + "] Imported " + std::to_string(b.cookies.size()) + " cookies" + (b.userAgent.empty() ? "" : " and the User-Agent") +
+            " from " + file,
+        LogLevel::Info);
+    return "";
 }
 
 void Site::clearCookies() {

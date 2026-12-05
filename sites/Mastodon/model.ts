@@ -4,7 +4,7 @@ const map = {
     "author": "account.username",
 };
 function parseImage(raw: any, media?: any): IImage {
-    const img: IImage = Grabber.mapFields(raw, map);
+    const img: IImage = BooruGrabber.mapFields(raw, map);
     img.rating = raw["sensitive"] ? "explicit" : "safe";
 
     const medias = media ? [media] : raw["media_attachments"];
@@ -54,8 +54,8 @@ export const source: ISource = {
             maxLimit: 40,
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
-                    const search = Grabber.parseSearchQuery(query.search, meta);
-                    const pagePart = Grabber.pageUrl(query.page, previous, 1, "", "&min_id={max}", "&max_id={min}");
+                    const search = BooruGrabber.parseSearchQuery(query.search, meta);
+                    const pagePart = BooruGrabber.pageUrl(query.page, previous, 1, "", "&min_id={max}", "&max_id={min}");
 
                     // Search
                     if (search.query) {

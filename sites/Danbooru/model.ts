@@ -95,7 +95,7 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
                     try {
-                        const pagePart = Grabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
+                        const pagePart = BooruGrabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
                         return "/post/index.json?limit=" + opts.limit + "&" + pagePart + "&typed_tags=true&tags=" + encodeURIComponent(query.search);
                     } catch (e: any) {
                         return { error: e.message };
@@ -129,7 +129,7 @@ export const source: ISource = {
 
                     const tags: ITag[] = [];
                     for (const tag of data) {
-                        tags.push(Grabber.mapFields(tag, map));
+                        tags.push(BooruGrabber.mapFields(tag, map));
                     }
 
                     return { tags };
@@ -143,15 +143,15 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
                     try {
-                        const pagePart = Grabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
+                        const pagePart = BooruGrabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
                         return "/post/index.xml?limit=" + opts.limit + "&" + pagePart + "&typed_tags=true&tags=" + encodeURIComponent(query.search);
                     } catch (e: any) {
                         return { error: e.message };
                     }
                 },
                 parse: (src: string): IParsedSearch => {
-                    const parsed = Grabber.typedXML(Grabber.parseXML(src));
-                    const data = Grabber.makeArray(parsed.posts.post);
+                    const parsed = BooruGrabber.typedXML(BooruGrabber.parseXML(src));
+                    const data = BooruGrabber.makeArray(parsed.posts.post);
 
                     const images: IImage[] = [];
                     for (const dta of data) {
@@ -178,12 +178,12 @@ export const source: ISource = {
                         "typeId": "type",
                     };
 
-                    const data = Grabber.makeArray(Grabber.typedXML(Grabber.parseXML(src)).tags.tag);
+                    const data = BooruGrabber.makeArray(BooruGrabber.typedXML(BooruGrabber.parseXML(src)).tags.tag);
 
                     const tags: ITag[] = [];
                     for (const dta of data) {
                         const tag: any = "@attributes" in dta && "id" in dta["@attributes"] ? dta["@attributes"] : dta;
-                        tags.push(Grabber.mapFields(tag, map));
+                        tags.push(BooruGrabber.mapFields(tag, map));
                     }
 
                     return { tags };
@@ -197,20 +197,20 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
                     try {
-                        const pagePart = Grabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
+                        const pagePart = BooruGrabber.pageUrl(query.page, previous, 750, "page={page}", "after_id={max}", "before_id={min}");
                         return "/post/index?limit=" + opts.limit + "&" + pagePart + "&typed_tags=true&tags=" + encodeURIComponent(query.search);
                     } catch (e: any) {
                         return { error: e.message };
                     }
                 },
                 parse: (src: string): IParsedSearch => {
-                    let wiki = Grabber.regexToConst("wiki", '<div id="sidebar-wiki"(?:[^>]+)>(?<wiki>.+?)</div>', src);
+                    let wiki = BooruGrabber.regexToConst("wiki", '<div id="sidebar-wiki"(?:[^>]+)>(?<wiki>.+?)</div>', src);
                     wiki = wiki ? wiki.replace(/href="\/wiki\/show\?title=([^"]+)"/g, 'href="$1"') : wiki;
                     return {
-                        images: Grabber.regexToImages("Post\\.register\\((?<json>\\{.+?\\})\\);?", src).map(completeImage),
-                        tags: Grabber.regexToTags('<li class="?[^">]*tag-type-(?<type>[^">]+)(?:|"[^>]*)>.*?<a href="[^"]+"[^>]*>(?<name>[^<\\?]+)</a>.*?<span class="?post-count"?>(?<count>\\d+)</span>.*?</li>', src),
+                        images: BooruGrabber.regexToImages("Post\\.register\\((?<json>\\{.+?\\})\\);?", src).map(completeImage),
+                        tags: BooruGrabber.regexToTags('<li class="?[^">]*tag-type-(?<type>[^">]+)(?:|"[^>]*)>.*?<a href="[^"]+"[^>]*>(?<name>[^<\\?]+)</a>.*?<span class="?post-count"?>(?<count>\\d+)</span>.*?</li>', src),
                         wiki,
-                        pageCount: Grabber.regexToConst("page", '<link href="[^"]*\\?.*?page=(?<page>\\d+)[^"]*" rel="last" title="Last Page">', src),
+                        pageCount: BooruGrabber.regexToConst("page", '<link href="[^"]*\\?.*?page=(?<page>\\d+)[^"]*" rel="last" title="Last Page">', src),
                     };
                 },
             },
@@ -220,9 +220,9 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedDetails => {
                     return {
-                        pools: Grabber.regexToPools('<div class="status-notice" id="pool\\d+">[^<]*Pool:[^<]*(?:<a href="/post/show/(?<previous>\\d+)" >&lt;&lt;</a>)?[^<]*<a href="/pool/show/(?<id>\\d+)" >(?<name>[^<]+)</a>[^<]*(?:<a href="/post/show/(?<next>\\d+)" >&gt;&gt;</a>)?[^<]*</div>', src),
-                        tags: Grabber.regexToTags('<li class="?[^">]*tag-type-(?<type>[^">]+)(?:|"[^>]*)>.*?<a href="[^"]+"[^>]*>(?<name>[^<\\?]+)</a>.*?<span class="?post-count"?>(?<count>\\d+)</span>.*?</li>', src),
-                        imageUrl: Grabber.regexToConst("url", '<section[^>]* data-file-url="(?<url>[^"]*)"', src),
+                        pools: BooruGrabber.regexToPools('<div class="status-notice" id="pool\\d+">[^<]*Pool:[^<]*(?:<a href="/post/show/(?<previous>\\d+)" >&lt;&lt;</a>)?[^<]*<a href="/pool/show/(?<id>\\d+)" >(?<name>[^<]+)</a>[^<]*(?:<a href="/post/show/(?<next>\\d+)" >&gt;&gt;</a>)?[^<]*</div>', src),
+                        tags: BooruGrabber.regexToTags('<li class="?[^">]*tag-type-(?<type>[^">]+)(?:|"[^>]*)>.*?<a href="[^"]+"[^>]*>(?<name>[^<\\?]+)</a>.*?<span class="?post-count"?>(?<count>\\d+)</span>.*?</li>', src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<section[^>]* data-file-url="(?<url>[^"]*)"', src),
                     };
                 },
             },
@@ -235,7 +235,7 @@ export const source: ISource = {
                     if (!contents) {
                         return { error: "Parse error: could not find the tag type <select> tag" };
                     }
-                    const results = Grabber.regexMatches('<option value="(?<id>\\d+)">(?<name>[^<]+)</option>', contents[1]);
+                    const results = BooruGrabber.regexMatches('<option value="(?<id>\\d+)">(?<name>[^<]+)</option>', contents[1]);
                     const types = results.map((r: any) => ({
                         id: r.id,
                         name: r.name.toLowerCase(),
@@ -249,7 +249,7 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedTags => {
                     return {
-                        tags: Grabber.regexToTags("<tr[^>]*>\\s*<td[^>]*>(?<count>\\d+)</td>\\s*<td[^>]*>\\s*(?:<a[^>]+>\\?</a>\\s*)?<a[^>]+>(?<name>.+?)</a>\\s*</td>\\s*<td[^>]*>\\s*(?<type>.+?)\\s*(?:\\([^()]+\\)\\s*)?</td>", src),
+                        tags: BooruGrabber.regexToTags("<tr[^>]*>\\s*<td[^>]*>(?<count>\\d+)</td>\\s*<td[^>]*>\\s*(?:<a[^>]+>\\?</a>\\s*)?<a[^>]+>(?<name>.+?)</a>\\s*</td>\\s*<td[^>]*>\\s*(?<type>.+?)\\s*(?:\\([^()]+\\)\\s*)?</td>", src),
                     };
                 },
             },

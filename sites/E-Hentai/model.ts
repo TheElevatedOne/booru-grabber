@@ -1,5 +1,5 @@
 function parseCommonImage(item: any, pageUrl: any, preview: any): IImage {
-    const parsedUrl = Grabber.regexMatch("/g/(?<id>\\d+)/(?<token>[^/]+)/", pageUrl);
+    const parsedUrl = BooruGrabber.regexMatch("/g/(?<id>\\d+)/(?<token>[^/]+)/", pageUrl);
 
     return {
         type: "gallery",
@@ -109,7 +109,7 @@ function parseSearch(srch: string): { cats: string, search: string } {
 }
 
 function parseList(src: string): IParsedSearch {
-    const html = Grabber.parseHTML(src);
+    const html = BooruGrabber.parseHTML(src);
 
     // Check display mode
     const modeOption = html.find("#dms select option[selected], .searchnav select option[selected]");
@@ -156,10 +156,10 @@ function parseList(src: string): IParsedSearch {
 
     return {
         images,
-        pageCount: Grabber.countToInt(Grabber.regexToConst("page", ">(?<page>[0-9,]+)</a></td><td[^>]*>(?:&gt;|<a[^>]*>&gt;</a>)</td>", src)),
-        imageCount: Grabber.countToInt(Grabber.regexToConst("count", ">Showing (?<count>[0-9,]+) results<|Found(?: about)? (?<count_2>[0-9,]+) results.", src)),
-        urlNextPage: Grabber.regexToConst("url", '<a id="unext" href="(?<url_2>[^"]+)">', src),
-        urlPrevPage: Grabber.regexToConst("url", '<a id="uprev" href="(?<url_2>[^"]+)">', src),
+        pageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("page", ">(?<page>[0-9,]+)</a></td><td[^>]*>(?:&gt;|<a[^>]*>&gt;</a>)</td>", src)),
+        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", ">Showing (?<count>[0-9,]+) results<|Found(?: about)? (?<count_2>[0-9,]+) results.", src)),
+        urlNextPage: BooruGrabber.regexToConst("url", '<a id="unext" href="(?<url_2>[^"]+)">', src),
+        urlPrevPage: BooruGrabber.regexToConst("url", '<a id="uprev" href="(?<url_2>[^"]+)">', src),
     };
 }
 
@@ -214,7 +214,7 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string => {
                     const s = parseSearch(query.search);
-                    const pagePart = Grabber.pageUrl(query.page, previous, 1, "", "prev={max}", "next={min}");
+                    const pagePart = BooruGrabber.pageUrl(query.page, previous, 1, "", "prev={max}", "next={min}");
                     return "/?" + pagePart + "&f_cats=" + s.cats + "&f_search=" + encodeURIComponent(s.search);
                 },
                 parse: parseList,
@@ -224,7 +224,7 @@ export const source: ISource = {
                     return "/g/" + query.md5 + "/?p=" + (query.page - 1);
                 },
                 parse: (src: string): IParsedGallery => {
-                    const html = Grabber.parseHTML(src);
+                    const html = BooruGrabber.parseHTML(src);
 
                     const posted = src.match(/>Posted:<\/td>\s*<td.*?>(.+?)</)?.[1];
                     const author = html.find("#gdn a")?.[0]?.innerText();
@@ -240,12 +240,12 @@ export const source: ISource = {
                     }
 
                     const images: IImage[] = [];
-                    let matches = Grabber.regexMatches('<div class="gdtm"[^>]*><div style="(?<div_style>[^"]+)"><a href="(?<page_url>[^"]+)"><img[^>]*></a></div>', src);
+                    let matches = BooruGrabber.regexMatches('<div class="gdtm"[^>]*><div style="(?<div_style>[^"]+)"><a href="(?<page_url>[^"]+)"><img[^>]*></a></div>', src);
                     if (matches.length < 1) {
-                        matches = Grabber.regexMatches('<div class="gdtl"[^>]*><a href="(?<page_url>[^"]+)"><img[^>]*src="(?<preview_url>[^"]+)"[^>]*></a></div>', src);
+                        matches = BooruGrabber.regexMatches('<div class="gdtl"[^>]*><a href="(?<page_url>[^"]+)"><img[^>]*src="(?<preview_url>[^"]+)"[^>]*></a></div>', src);
                     }
                     if (matches.length < 1) {
-                        matches = Grabber.regexMatches('<a href="(?<page_url>[^"]+/s/[^"]+)">(?:<div>)?<div title="Page [0-9]+: (?<filename>[^"]+)" style="(?<div_style>[^"]+)"></div>', src);
+                        matches = BooruGrabber.regexMatches('<a href="(?<page_url>[^"]+/s/[^"]+)">(?:<div>)?<div title="Page [0-9]+: (?<filename>[^"]+)" style="(?<div_style>[^"]+)"></div>', src);
                     }
 
                     for (const match of matches) {
@@ -271,10 +271,10 @@ export const source: ISource = {
 
                     return {
                         images,
-                        pageCount: Grabber.countToInt(Grabber.regexToConst("page", ">(?<page>[0-9,]+)</a></td><td[^>]*>(?:&gt;|<a[^>]*>&gt;</a>)</td>", src)),
-                        imageCount: Grabber.countToInt(Grabber.regexToConst("count", '<p class="gpc">Showing [0-9,]+ - [0-9,]+ of (?<count>[0-9,]+) images</p>', src)),
-                        urlNextPage: Grabber.regexToConst("url", '<td[^>]*><a[^>]+href="(?<url>[^"]+)"[^>]*>&gt;</a></td>', src),
-                        urlPrevPage: Grabber.regexToConst("url", '<td[^>]*><a[^>]+href="(?<url>[^"]+)"[^>]*>&lt;</a></td>', src),
+                        pageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("page", ">(?<page>[0-9,]+)</a></td><td[^>]*>(?:&gt;|<a[^>]*>&gt;</a>)</td>", src)),
+                        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", '<p class="gpc">Showing [0-9,]+ - [0-9,]+ of (?<count>[0-9,]+) images</p>', src)),
+                        urlNextPage: BooruGrabber.regexToConst("url", '<td[^>]*><a[^>]+href="(?<url>[^"]+)"[^>]*>&gt;</a></td>', src),
+                        urlPrevPage: BooruGrabber.regexToConst("url", '<td[^>]*><a[^>]+href="(?<url>[^"]+)"[^>]*>&lt;</a></td>', src),
                     };
                 },
             },
@@ -283,9 +283,9 @@ export const source: ISource = {
                     return { error: "Not supported (view token)" };
                 },
                 parse: (src: string): IParsedDetails => {
-                    // Grabber.regexMatches("<div>(?<filename>[^:]*) :: (?<width>\\d+) x (?<height>\\d+) :: (?<filesize>[^ ]+ [KM]B)</div>", src);
+                    // BooruGrabber.regexMatches("<div>(?<filename>[^:]*) :: (?<width>\\d+) x (?<height>\\d+) :: (?<filesize>[^ ]+ [KM]B)</div>", src);
                     return {
-                        imageUrl: Grabber.regexToConst("url", '<img id="img" src="(?<url>[^"]+)"', src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<img id="img" src="(?<url>[^"]+)"', src),
                     };
                 },
             },

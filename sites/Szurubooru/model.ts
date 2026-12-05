@@ -19,7 +19,7 @@ const safetyMap: Record<string, string> = {
 };
 
 function buildImage(data: any): IImage {
-    const img: IImage = Grabber.mapFields(data, map);
+    const img: IImage = BooruGrabber.mapFields(data, map);
     img.tags = data["tags"].map((tag: any) => ({
         name: tag.names[0],
         type: tag.category,

@@ -787,7 +787,7 @@ bool Filename::isValid(const Settings* settings, std::string* message, const Str
     StringList known{"tags", "artist", "contributor", "general", "copyright", "character", "model", "photo_set", "species", "lore",
                      "meta", "filename", "rating", "md5", "website", "websitename", "ext", "all", "id", "search", "search_(\\d+)",
                      "allo", "date", "score", "count", "width", "height", "pool", "url_file", "url_page", "num", "name", "position",
-                     "current_date", "author", "authorid", "parentid", "grabber", "grabber_branch", "grabber_version", "filesize",
+                     "current_date", "author", "authorid", "parentid", "app", "app_branch", "app_version", "filesize",
                      "source", "sources", "url_original", "url_sample", "url_thumbnail", "mpixels", "ratio", "filetype", "md5_forced",
                      "path", "dir", "gallery\\.[^%:]+"};
     for(auto& t : extraTokens) known.push_back(Regex::escape(t));

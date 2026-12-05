@@ -1,3 +1,12 @@
+function parseDate(src: string): string | undefined {
+    // Current markup: <span class="popup_date" data-time="1796503324" title="December 5, 2026 11:42:04 PM">
+    const time = src.match(/class="popup_date"[^>]*\sdata-time="(\d+)"/);
+    if (time) {
+        return new Date(parseInt(time[1], 10) * 1000).toISOString();
+    }
+    return BooruGrabber.regexToConst("date", '<strong><span title="(?<date>[^"]+)" class="popup_date">', src);
+}
+
 export const source: ISource = {
     name: "FurAffinity",
     tagFormat: {
@@ -27,8 +36,8 @@ export const source: ISource = {
                 },
                 parse: (src: string, statusCode: number): IParsedSearch | IError => {
                     return {
-                        images: Grabber.regexToImages('<figure id="sid-(?<id>\\d+)" class="r-(?<rating>[^"]+) t-image u-(?<author>[^" ]+)[^"]*"[^>]*>.+?<img.+?src="(?<preview_url>[^"]+)"\\s*data-width="(?<preview_width>[0-9.]+)"\\s*data-height="(?<preview_height>[0-9.]+)"', src),
-                        imageCount: Grabber.regexToConst("count", "\\(\\d+ - \\d+ of (?<count>\\d+)\\)", src),
+                        images: BooruGrabber.regexToImages('<figure id="sid-(?<id>\\d+)" class="r-(?<rating>[^"]+) t-image u-(?<author>[^" ]+)[^"]*"[^>]*>.+?<img.+?src="(?<preview_url>[^"]+)"\\s*data-width="(?<preview_width>[0-9.]+)"\\s*data-height="(?<preview_height>[0-9.]+)"', src),
+                        imageCount: BooruGrabber.regexToConst("count", "\\(\\d+ - \\d+ of (?<count>\\d+)\\)", src),
                     };
                 },
             },
@@ -38,9 +47,9 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedDetails => {
                     return {
-                        tags: Grabber.regexToTags('<a href="/search/@keywords [^"]+">(?<name>[^<]+)</a>', src),
-                        createdAt: Grabber.regexToConst("date", '<strong><span title="(?<date>[^"]+)" class="popup_date">', src),
-                        imageUrl: Grabber.regexToConst("url", '<a href="(?<url>[^"]+)">(?:Download|Download Submission)</a>', src),
+                        tags: BooruGrabber.regexToTags('<a href="/search/@keywords [^"]+">(?<name>[^<]+)</a>', src),
+                        createdAt: parseDate(src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<a[^>]*\\shref="(?<url>[^"]+)"[^>]*>\\s*(?:Download|Download Submission)\\s*</a>', src),
                     };
                 },
             },

@@ -122,17 +122,17 @@ function parseDetails(src: string): IParsedDetails {
     let tags: ITag[] | string[] | undefined;
     const leftTagBlock = src.match(/<section[^>]*><h3[^>]*>Tags<\/h3>([\s\S]+?)<\/section>/);
     if (leftTagBlock) {
-        tags = Grabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">[^<]*<a href="[^"]+">[^<]*</a>[^<]*<a href="[^"]+">(?<name>[^<]+)</a>[^<]*</li>|<a class=[\'"]tag_name[\'"] href=[\'"]([^\'"]+)(?:/1)?[\'"]>(?<name_2>[^<]+)</a>(?:</td><td class=[\'"]tag_count_cell[\'"]>[^<]*<span class=[\'"]tag_count[\'"]>(?<count>\\d+)</span>)?', leftTagBlock[1]);
+        tags = BooruGrabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">[^<]*<a href="[^"]+">[^<]*</a>[^<]*<a href="[^"]+">(?<name>[^<]+)</a>[^<]*</li>|<a class=[\'"]tag_name[\'"] href=[\'"]([^\'"]+)(?:/1)?[\'"]>(?<name_2>[^<]+)</a>(?:</td><td class=[\'"]tag_count_cell[\'"]>[^<]*<span class=[\'"]tag_count[\'"]>(?<count>\\d+)</span>)?|<a href=[\'"][^\'"]+/1[\'"] class=[\'"]tag[\'"][^>]*>(?<name_3>[^<]+)</a>\\s*(?:<span class=[\'"]ars[\'"]>[\\s\\S]*?</span>\\s*)?</td><td class=[\'"]tag_count_cell[\'"]>\\s*<span class=[\'"]tag_count[\'"]>(?<count_3>\\d+)</span>', leftTagBlock[1]);
     } else {
         const bottomTagsBlock = src.match(/<tr>\s*<th[^>]*>Tags<\/th>\s*<td>([\s\S]*?)<\/td>\s*<\/tr>/);
         if (bottomTagsBlock) {
-            tags = Grabber.regexToTags("<a[^>]*>(?<name>[^<]+)</a>", bottomTagsBlock[1]);
+            tags = BooruGrabber.regexToTags("<a[^>]*>(?<name>[^<]+)</a>", bottomTagsBlock[1]);
         }
     }
     return {
         tags,
-        imageUrl: Grabber.regexToConst("url", "<img.+?id=['\"]main_image['\"] src=['\"](?<url>[^'\"]+)['\"][^>]*>", src),
-        createdAt: Grabber.regexToConst("date", "<time datetime=['\"](?<date>[^'\"]+)['\"]>", src),
+        imageUrl: BooruGrabber.regexToConst("url", "<img[^>]*\\sid=['\"]main_image['\"][^>]*\\ssrc=['\"](?<url>[^'\"]+)['\"][^>]*>", src),
+        createdAt: BooruGrabber.regexToConst("date", "<time datetime=['\"](?<date>[^'\"]+)['\"]>", src),
     };
 }
 
@@ -180,7 +180,7 @@ export const source: ISource = {
                     return "/rss/images/" + query.page;
                 },
                 parse: (src: string): IParsedSearch => {
-                    const data = Grabber.makeArray(Grabber.parseXML(src).rss.channel.item);
+                    const data = BooruGrabber.makeArray(BooruGrabber.parseXML(src).rss.channel.item);
 
                     const images: IImage[] = [];
                     for (const image of data) {
@@ -197,17 +197,17 @@ export const source: ISource = {
                             img.id = parseInt(info[0], 10);
                             img.tags = info[1].toLowerCase().split(" ");
                         } else {
-                            img.id = Grabber.regexToConst("id", "/(?<id>\\d+)", img.page_url);
+                            img.id = BooruGrabber.regexToConst("id", "/(?<id>\\d+)", img.page_url);
                         }
 
                         // Some additional fields can be found parsing the HTML description
                         const desc = image["description"]["#text"];
-                        const matches = Grabber.regexMatches(" // (?<width>\\d+)x(?<height>\\d+) // (?<file_size>[^'\" /]*?)(?: // (?<ext>[^'\"&]*))?['\"&]", desc);
+                        const matches = BooruGrabber.regexMatches(" // (?<width>\\d+)x(?<height>\\d+) // (?<file_size>[^'\" /]*?)(?: // (?<ext>[^'\"&]*))?['\"&]", desc);
                         if (matches && matches.length > 0) {
                             const match = matches[0];
                             img.width = match["width"];
                             img.height = match["height"];
-                            img.file_size = Grabber.fileSizeToInt(match["file_size"]);
+                            img.file_size = BooruGrabber.fileSizeToInt(match["file_size"]);
                             if (match["ext"]) {
                                 img.ext = match["ext"];
                             }
@@ -248,8 +248,8 @@ export const source: ISource = {
                         return {
                             tags: details.tags,
                             images: [completeImage({
-                                id: Grabber.regexToConst("id", `<input[^>]+name=['"]image_id['"][^>]+value=['"](?<id>\\d+)['"][^>]*>`, src),
-                                md5: details.imageUrl?.match(/\/([a-z0-9]{32})\//i)?.[1],
+                                id: BooruGrabber.regexToConst("id", `<input[^>]+name=['"]image_id['"][^>]+value=['"](?<id>\\d+)['"][^>]*>`, src),
+                                md5: details.imageUrl?.match(/\/([a-f0-9]{32})(?:[/?.]|$)/i)?.[1],
                                 date: details.createdAt,
                                 file_url: details.imageUrl,
                                 preview_url: details.imageUrl?.replace("/_images/", "/_thumbs/"),
@@ -260,11 +260,11 @@ export const source: ISource = {
                     }
 
                     const pageCount = /\| Next \| Last<br>/.test(src)
-                        ? Grabber.regexToConst("page", "<a href=['\"]/post/list(?:/[^/]+)?/(?<page>\\d+)['\"]>[^<]+<\/a>(?:<\/b>)? &gt;&gt;", src)
-                        : Grabber.regexToConst("page", "<a href=['\"]/post/list(?:/[^/]+)?/(?<page>\\d*)['\"]>Last</a>", src);
+                        ? BooruGrabber.regexToConst("page", "<a href=['\"]/post/list(?:/[^/]+)?/(?<page>\\d+)['\"]>[^<]+<\/a>(?:<\/b>)? &gt;&gt;", src)
+                        : BooruGrabber.regexToConst("page", "<a href=['\"]/post/list(?:/[^/]+)?/(?<page>\\d*)['\"]>Last</a>", src);
                     return {
-                        tags: Grabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">[^<]*<a href="[^"]+">[^<]*</a>[^<]*<a href="[^"]+">(?<name>[^<]+)</a>[^<]*</li>|<a class=[\'"]tag_name[\'"] href=[\'"]([^\'"]+)(?:/1)?[\'"]>(?<name_2>[^<]+)</a>(?:</td><td class=[\'"]tag_count_cell[\'"]>[^<]*<span class=[\'"]tag_count[\'"]>(?<count>\\d+)</span>)?', src),
-                        images: Grabber.regexToImages("<a(?: class=['\"][^'\"]*['\"])? href=['\"][^'\">]*/post/view/(?<id>[^'\"]+)['\"][^>]*>(?:<div[^>]*>[^<]*</div>)?[^<]*(?<image><img(?: id=['\"](?!thumb_rand_)(?:[^'\"]*)['\"])? title=['\"](?<tags>[^'\"/]*)(?:(?: // |\\n)(?<width>[^'\"/]+?)x(?<height>[^'\"/]+?) // (?<file_size>[^'\"/]*?)(?: // (?<ext>[^'\"/]*?))?)?(?:\\s+[^'\"/]*)?['\"] alt=['\"][^'\"]*['\"](?: height=['\"](?<preview_height>[^'\"]*)['\"])?(?: width=['\"](?<preview_width>[^'\"]*)['\"])?(?: height=['\"](?<preview_height_2>[^'\"]*)['\"])?[^>]*(?:src|data-original)=['\"](?<preview_url>[^'\"]*(?:/_thumbs/(?<md5>[^/]*)/[^'\"]*\\.(?:jpg|webp)|/thumb/(?<md5_2>[^'\"]*)\\.jpg|questionable\\.jpg|/(?<md5_7>\\w{32})|/thumbs/[^/]{2}/(?<md5_5>[^'\"]+)(?:\\.jpg)?))['\"][^>]*>).*?</a>(?:<br\\s*/?><a href=['\"](?<file_url>[^'\"]+)['\"][^>]*>File Only)?|<a href=['\"][^'\">]*/i(?<id_2>[^'\"]+)['\"](?: class=['\"][^'\"]*['\"])?[^>]*>[^<]*(?<image_2><img(?: id=['\"](?:[^'\"]*)['\"])? src=['\"](?<preview_url_2>[^'\"]*(?:/_thumbs/(?<md5_3>[^'\"]*)(?:_th)?\\.jpg|/thumb/(?<md5_4>[^'\"]*)\\.jpg|questionable\\.jpg|/(?<md5_8>\\w{32})|/thumbs/[^/]{2}/(?<md5_6>[^'\"]+)(?:\\.jpg)?))['\"] title=['\"](?<tags_2>[^'\"/]+) // (?<width_2>[^'\"]+)x(?<height_2>[^'\"]+) // (?<file_size_2>[^'\"]*)(?: // (?<ext_2>[^'\"]*))?['\"] alt=['\"][^'\"]*['\"] ?/?>)[^<]*</a>", src).map(completeImage),
+                        tags: BooruGrabber.regexToTags('<li class="tag-type-(?<type>[^"]+)">[^<]*<a href="[^"]+">[^<]*</a>[^<]*<a href="[^"]+">(?<name>[^<]+)</a>[^<]*</li>|<a class=[\'"]tag_name[\'"] href=[\'"]([^\'"]+)(?:/1)?[\'"]>(?<name_2>[^<]+)</a>(?:</td><td class=[\'"]tag_count_cell[\'"]>[^<]*<span class=[\'"]tag_count[\'"]>(?<count>\\d+)</span>)?|<a href=[\'"][^\'"]+/1[\'"] class=[\'"]tag[\'"][^>]*>(?<name_3>[^<]+)</a>\\s*(?:<span class=[\'"]ars[\'"]>[\\s\\S]*?</span>\\s*)?</td><td class=[\'"]tag_count_cell[\'"]>\\s*<span class=[\'"]tag_count[\'"]>(?<count_3>\\d+)</span>', src),
+                        images: BooruGrabber.regexToImages("<a(?: class=['\"][^'\"]*['\"])? href=['\"][^'\">]*/post/view/(?<id>[^'\"]+)['\"][^>]*>(?:<div[^>]*>[^<]*</div>)?[^<]*(?<image><img(?: id=['\"](?!thumb_rand_)(?:[^'\"]*)['\"])? title=['\"](?<tags>[^'\"/]*)(?:(?: // |\\n)(?<width>[^'\"/]+?)x(?<height>[^'\"/]+?) // (?<file_size>[^'\"/]*?)(?: // (?<ext>[^'\"/]*?))?)?(?:\\s+[^'\"/]*)?['\"] alt=['\"][^'\"]*['\"](?: height=['\"](?<preview_height>[^'\"]*)['\"])?(?: width=['\"](?<preview_width>[^'\"]*)['\"])?(?: height=['\"](?<preview_height_2>[^'\"]*)['\"])?[^>]*(?:src|data-original)=['\"](?<preview_url>[^'\"]*(?:/_thumbs/(?<md5>[^/]*)/[^'\"]*\\.(?:jpg|webp)|/thumb/(?<md5_2>[^'\"]*)\\.jpg|questionable\\.jpg|/(?<md5_7>\\w{32})|/thumbs/[^/]{2}/(?<md5_5>[^'\"]+)(?:\\.jpg)?))['\"][^>]*>).*?</a>(?:<br\\s*/?><a href=['\"](?<file_url>[^'\"]+)['\"][^>]*>File Only)?|<a href=['\"][^'\">]*/i(?<id_2>[^'\"]+)['\"](?: class=['\"][^'\"]*['\"])?[^>]*>[^<]*(?<image_2><img(?: id=['\"](?:[^'\"]*)['\"])? src=['\"](?<preview_url_2>[^'\"]*(?:/_thumbs/(?<md5_3>[^'\"]*)(?:_th)?\\.jpg|/thumb/(?<md5_4>[^'\"]*)\\.jpg|questionable\\.jpg|/(?<md5_8>\\w{32})|/thumbs/[^/]{2}/(?<md5_6>[^'\"]+)(?:\\.jpg)?))['\"] title=['\"](?<tags_2>[^'\"/]+) // (?<width_2>[^'\"]+)x(?<height_2>[^'\"]+) // (?<file_size_2>[^'\"]*)(?: // (?<ext_2>[^'\"]*))?['\"] alt=['\"][^'\"]*['\"] ?/?>)[^<]*</a>", src).map(completeImage),
                         pageCount,
                     };
                 },

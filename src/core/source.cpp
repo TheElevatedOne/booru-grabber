@@ -324,9 +324,9 @@ ParsedPage Api::parseResults(const Value& results, int first, const SiteInfo& si
     return ret;
 }
 
-ParsedPage Api::parsePage(const std::string& source, int status, int first, const SiteInfo& site) const {
+ParsedPage Api::parsePage(const std::string& source, int status, int first, const SiteInfo& site, const std::string& url) const {
     js::Context& ctx = js::sourceContext();
-    Value r = api().path("search.parse").call({ctx.newString(source), ctx.newInt(status)});
+    Value r = api().path("search.parse").call({ctx.newString(source), ctx.newInt(status), ctx.newString(url)});
     return parseResults(r, first, site);
 }
 

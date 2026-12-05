@@ -603,7 +603,7 @@ JSValue jsParseXML(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return r;
 }
 
-// ---- Grabber helpers -----------------------------------------------------------
+// ---- BooruGrabber helpers -----------------------------------------------------------
 
 JSValue jsHtmlDecode(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     std::string s = decodeHtmlEntities(argString(ctx, argc, argv, 0));
@@ -651,12 +651,12 @@ JSValue jsConsole(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, in
 void installNatives(JSContext* ctx) {
     registerHtmlClass(ctx);
     JSValue global = JS_GetGlobalObject(ctx);
-    JSValue grabber = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, grabber, "htmlDecode", JS_NewCFunction(ctx, jsHtmlDecode, "htmlDecode", 1));
-    JS_SetPropertyStr(ctx, grabber, "regexMatches", JS_NewCFunction(ctx, jsRegexMatches, "regexMatches", 2));
-    JS_SetPropertyStr(ctx, grabber, "parseXML", JS_NewCFunction(ctx, jsParseXML, "parseXML", 1));
-    JS_SetPropertyStr(ctx, grabber, "parseHTML", JS_NewCFunction(ctx, jsParseHTML, "parseHTML", 2));
-    JS_SetPropertyStr(ctx, global, "Grabber", grabber);
+    JSValue helpers = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, helpers, "htmlDecode", JS_NewCFunction(ctx, jsHtmlDecode, "htmlDecode", 1));
+    JS_SetPropertyStr(ctx, helpers, "regexMatches", JS_NewCFunction(ctx, jsRegexMatches, "regexMatches", 2));
+    JS_SetPropertyStr(ctx, helpers, "parseXML", JS_NewCFunction(ctx, jsParseXML, "parseXML", 1));
+    JS_SetPropertyStr(ctx, helpers, "parseHTML", JS_NewCFunction(ctx, jsParseHTML, "parseHTML", 2));
+    JS_SetPropertyStr(ctx, global, "BooruGrabber", helpers);
     JSValue console = JS_NewObject(ctx);
     const char* names[] = {"debug", "error", "info", "log", "warn"};
     for(int i = 0; i < 5; i++) JS_SetPropertyStr(ctx, console, names[i], JS_NewCFunctionMagic(ctx, jsConsole, names[i], 1, JS_CFUNC_generic_magic, i));

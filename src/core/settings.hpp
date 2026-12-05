@@ -2,7 +2,7 @@
 //
 // Keys are slash-separated paths ("Save/filename"). The file format matches Qt's IniFormat
 // ([General] for top-level keys, nested groups written as "Group\key", quoted/escaped values,
-// comma-separated lists) so profiles and site defaults.ini files from the original Grabber are
+// comma-separated lists) so profiles and site defaults.ini files from the original Qt program are
 // read unchanged. A Settings object can layer read-only fallback files (system config,
 // site defaults) under the writable one.
 #pragma once

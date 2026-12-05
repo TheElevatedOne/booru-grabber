@@ -11,7 +11,6 @@
       Pixiv, Zerochan and more), shows the results in tabs and downloads them with filenames built from
       the image tags, for example %artist%/%copyright%/%md5%.%ext%.
     </p>
-    <p>It is a GTK 3 rewrite of Grabber by Bionus that keeps its site sources and settings format.</p>
     <ul>
       <li>Searches several sites at once, with tag auto-completion, blacklist and post-filters</li>
       <li>Batch downloads with resume, duplicate detection by MD5 and extension guessing</li>
@@ -46,7 +45,7 @@
   <releases>
     <release version="1.0.0" date="2026-11-15">
       <description>
-        <p>First release of the GTK 3 rewrite of Grabber.</p>
+        <p>First release.</p>
       </description>
     </release>
   </releases>

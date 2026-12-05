@@ -1,4 +1,4 @@
-Grabber.makeArray = (val: any, allowFalsy: boolean = false): any[] => {
+BooruGrabber.makeArray = (val: any, allowFalsy: boolean = false): any[] => {
     if (!val && !allowFalsy) {
         return [];
     }
@@ -8,15 +8,15 @@ Grabber.makeArray = (val: any, allowFalsy: boolean = false): any[] => {
     return val;
 }
 
-Grabber.regexMatch = (regexp: string, src: string): any => {
-    const matches = Grabber.regexMatches(regexp, src);
+BooruGrabber.regexMatch = (regexp: string, src: string): any => {
+    const matches = BooruGrabber.regexMatches(regexp, src);
     if (matches && matches.length > 0) {
         return matches[0];
     }
     return undefined;
 }
 
-Grabber.mapObject = (obj: any, fn: (v: any) => any): any => {
+BooruGrabber.mapObject = (obj: any, fn: (v: any) => any): any => {
     const ret: any = {};
     for (const k in obj) {
         ret[k] = fn(obj[k]);
@@ -24,7 +24,7 @@ Grabber.mapObject = (obj: any, fn: (v: any) => any): any => {
     return ret;
 }
 
-Grabber.typedXML = (val: any) => {
+BooruGrabber.typedXML = (val: any) => {
     if (val && typeof val === "object" && ("#text" in val || "@attributes" in val)) {
         const txt = val["#text"];
 
@@ -41,7 +41,7 @@ Grabber.typedXML = (val: any) => {
             if (Object.keys(val["@attributes"]).length === 0) {
                 delete val["@attributes"];
             }
-            return Grabber.mapObject(val, Grabber.typedXML);
+            return BooruGrabber.mapObject(val, BooruGrabber.typedXML);
         }
 
         if (txt !== undefined) {
@@ -50,7 +50,7 @@ Grabber.typedXML = (val: any) => {
     }
 
     if (val && val instanceof Array) {
-        return val.map(Grabber.typedXML);
+        return val.map(BooruGrabber.typedXML);
     }
 
     if (val && typeof val === "object") {
@@ -58,7 +58,7 @@ Grabber.typedXML = (val: any) => {
             return "";
         }
 
-        return Grabber.mapObject(val, Grabber.typedXML);
+        return BooruGrabber.mapObject(val, BooruGrabber.typedXML);
     }
 
     return val;
@@ -86,7 +86,7 @@ function _get(obj: any, path: string): any {
     return path.split(".").reduce((ctx, part) => ctx?.[part], obj);
 }
 
-Grabber.mapFields = (data: any, map: { [key: string]: string }): any => {
+BooruGrabber.mapFields = (data: any, map: { [key: string]: string }): any => {
     const result: any = {};
     if (typeof data !== "object") {
         return result;
@@ -101,7 +101,7 @@ Grabber.mapFields = (data: any, map: { [key: string]: string }): any => {
     return result;
 }
 
-Grabber.countToInt = (str: string): number | undefined => {
+BooruGrabber.countToInt = (str: string): number | undefined => {
     if (!str) {
         return undefined;
     }
@@ -119,7 +119,7 @@ Grabber.countToInt = (str: string): number | undefined => {
     return Math.round(count);
 }
 
-Grabber.fileSizeToInt = (str: string | number): number => {
+BooruGrabber.fileSizeToInt = (str: string | number): number => {
     if  (typeof str !== "string") {
         return str as any;
     }
@@ -138,7 +138,7 @@ Grabber.fileSizeToInt = (str: string | number): number => {
     return parseInt(str, 10);
 }
 
-Grabber.fixPageUrl = (url: string, page: number, previous: IPreviousSearch | undefined, pageTransformer?: (page: number) => number): string => {
+BooruGrabber.fixPageUrl = (url: string, page: number, previous: IPreviousSearch | undefined, pageTransformer?: (page: number) => number): string => {
     if (!pageTransformer) {
         pageTransformer = (p: number) => p;
     }
@@ -152,23 +152,23 @@ Grabber.fixPageUrl = (url: string, page: number, previous: IPreviousSearch | und
     return url;
 }
 
-Grabber.pageUrl = (page: number, previous: IPreviousSearch | undefined, limit: number, ifBelow: string, ifPrev: string, ifNext: string, pageTransformer?: (page: number) => number): string => {
+BooruGrabber.pageUrl = (page: number, previous: IPreviousSearch | undefined, limit: number, ifBelow: string, ifPrev: string, ifNext: string, pageTransformer?: (page: number) => number): string => {
     const pageLimit = pageTransformer ? pageTransformer(page) : page;
     if (pageLimit <= limit || limit < 0) {
-        return Grabber.fixPageUrl(ifBelow, page, previous, pageTransformer);
+        return BooruGrabber.fixPageUrl(ifBelow, page, previous, pageTransformer);
     }
     if (previous && previous.page === page + 1) {
-        return Grabber.fixPageUrl(ifPrev, page, previous, pageTransformer);
+        return BooruGrabber.fixPageUrl(ifPrev, page, previous, pageTransformer);
     }
     if (previous && previous.page === page - 1) {
-        return Grabber.fixPageUrl(ifNext, page, previous, pageTransformer);
+        return BooruGrabber.fixPageUrl(ifNext, page, previous, pageTransformer);
     }
     throw new Error("You need valid previous page information to browse that far");
 }
 
-Grabber.regexToImages = (regexp: string, src: string): IImage[] => {
+BooruGrabber.regexToImages = (regexp: string, src: string): IImage[] => {
     const images: IImage[] = [];
-    const matches = Grabber.regexMatches(regexp, src);
+    const matches = BooruGrabber.regexMatches(regexp, src);
     for (const match of matches) {
         if ("json" in match) {
             const json = JSON.parse(match["json"]);
@@ -180,14 +180,14 @@ Grabber.regexToImages = (regexp: string, src: string): IImage[] => {
             match.id = parseInt(match.id, 10);
         }
         if (match.file_size) {
-            match.file_size = Grabber.fileSizeToInt(match.file_size);
+            match.file_size = BooruGrabber.fileSizeToInt(match.file_size);
         }
         images.push(match);
     }
     return images;
 }
 
-Grabber.pick = (obj: any, keys: string[]): any => {
+BooruGrabber.pick = (obj: any, keys: string[]): any => {
     return keys.reduce((ret, key) => {
         if (key in obj && obj[key] !== undefined) {
             ret[key] = obj[key];
@@ -196,35 +196,35 @@ Grabber.pick = (obj: any, keys: string[]): any => {
     }, {} as any);
 }
 
-Grabber.regexToTags = (regexp: string, src: string): ITag[] => {
+BooruGrabber.regexToTags = (regexp: string, src: string): ITag[] => {
     const tags: ITag[] = [];
     const uniques: { [key: string]: boolean } = {};
 
-    const matches = Grabber.regexMatches(regexp, src);
+    const matches = BooruGrabber.regexMatches(regexp, src);
     for (const match of matches) {
         if (match["name"] in uniques) {
             continue;
         }
         if ("count" in match) {
-            match["count"] = Grabber.countToInt(match["count"]);
+            match["count"] = BooruGrabber.countToInt(match["count"]);
         }
-        tags.push(Grabber.pick(match, ["id", "name", "count", "type", "typeId"]));
+        tags.push(BooruGrabber.pick(match, ["id", "name", "count", "type", "typeId"]));
         uniques[match["name"]] = true;
     }
     return tags;
 }
 
-Grabber.regexToPools = (regexp: string, src: string): IPool[] => {
+BooruGrabber.regexToPools = (regexp: string, src: string): IPool[] => {
     const pools: IPool[] = [];
-    const matches = Grabber.regexMatches(regexp, src);
+    const matches = BooruGrabber.regexMatches(regexp, src);
     for (const match of matches) {
         pools.push(match);
     }
     return pools;
 }
 
-Grabber.regexToConst = (key: string, regexp: string, src: string): string | undefined => {
-    const match = Grabber.regexMatch(regexp, src);
+BooruGrabber.regexToConst = (key: string, regexp: string, src: string): string | undefined => {
+    const match = BooruGrabber.regexMatch(regexp, src);
     if (match) {
         return match[key];
     }
@@ -241,9 +241,9 @@ function _visitSearch(search: IParsedSearchQuery, tag: (tag: ITag) => string, an
         return tag(search);
     }
 }
-Grabber.visitSearch = _visitSearch;
+BooruGrabber.visitSearch = _visitSearch;
 
-Grabber.buildQueryParams = (params: Record<string, string | number | boolean>): string => {
+BooruGrabber.buildQueryParams = (params: Record<string, string | number | boolean>): string => {
     const ret = [];
     for (const key in params) {
         ret.push(encodeURIComponent(key) + "=" + encodeURIComponent(params[key]));
@@ -272,7 +272,7 @@ function parseSearchVal(value: string, meta: MetaField): any | null {
     }
     return null;
 }
-Grabber.parseSearchQuery = (query: string, metas: Record<string, MetaField>): Record<string, any> => {
+BooruGrabber.parseSearchQuery = (query: string, metas: Record<string, MetaField>): Record<string, any> => {
     const tags = [];
     const ret: Record<string, any> = {};
 

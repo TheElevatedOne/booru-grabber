@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(booru-grabber VERSION 1.0.0
-    DESCRIPTION "Imageboard/booru downloader with powerful file naming, GTK 3 rewrite of Grabber"
+    DESCRIPTION "Imageboard/booru downloader with powerful file naming"
     HOMEPAGE_URL "https://github.com/TheElevatedOne/booru-grabber"
     LANGUAGES C CXX)
 
@@ -159,6 +159,11 @@ if(NOT BOORU_GRABBER_PORTABLE)
   install(FILES data/io.github.TheElevatedOne.BooruGrabber.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES data/io.github.TheElevatedOne.BooruGrabber.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
   install(DIRECTORY data/icons/hicolor DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
+  foreach(_bin booru-grabber booru-grabber-cli)
+    install(FILES data/completions/${_bin}.bash DESTINATION ${CMAKE_INSTALL_DATADIR}/bash-completion/completions RENAME ${_bin})
+    install(FILES data/completions/_${_bin} DESTINATION ${CMAKE_INSTALL_DATADIR}/zsh/site-functions)
+    install(FILES data/completions/${_bin}.fish DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d)
+  endforeach()
 else()
   install(FILES data/portable DESTINATION ${BG_BINDIR})
 endif()

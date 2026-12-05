@@ -259,6 +259,11 @@ PageApi::PageApi(Page* parent, Profile* profile, std::shared_ptr<Site> site, Api
                  PostFilter postFilter, bool smart, const PageInformation& last)
     : m_parent(parent), m_profile(profile), m_site(std::move(site)), m_api(api), m_query(query), m_page(page), m_limit(limit),
       m_postFilter(std::move(postFilter)), m_smart(smart), m_last(last) {
+    // Cursor-paged sources give the next/previous page's URL with the previous page
+    if(!last.nextPage.empty() && last.page == m_page - 1)
+        m_url = last.nextPage;
+    else if(!last.previousPage.empty() && last.page == m_page + 1)
+        m_url = last.previousPage;
     updateUrls();
 }
 
@@ -277,10 +282,8 @@ void PageApi::updateUrls() {
     auto it = m_query.urls.find(m_api->name());
     if(it != m_query.urls.end()) {
         url = it->second;
-    } else if(m_query.tags.size() == 1 && isUrl(m_query.tags[0])) {
+    } else if(m_query.tags.size() == 1 && isUrl(m_query.tags[0]) && !m_api->searchHandlesUrls()) {
         url = m_query.tags[0];
-    } else if(!m_url.empty()) {
-        url = m_url;
     } else {
         SiteInfo info = m_site->info();
         PageUrl ret;
@@ -290,6 +293,11 @@ void PageApi::updateUrls() {
             ret = m_api->galleryUrl(std::to_string(m_query.gallery->id()), m_query.gallery->md5(), m_query.gallery->identity(), m_page, m_limit, info);
         } else {
             ret = m_api->pageUrl(join(m_query.tags, " "), m_page, m_limit, m_last, info);
+        }
+        // A next/previous page URL given by the source replaces the computed one, keeping its headers
+        if(!m_url.empty()) {
+            ret.error.clear();
+            ret.url = m_url;
         }
         if(!ret.error.empty()) m_errors.push_back(ret.error);
         url = ret.url;
@@ -381,8 +389,11 @@ void PageApi::parse(const net::Response& r) {
     log("[" + m_site->url() + "][" + m_api->name() + "] Receiving page `" + r.url + "`", LogLevel::Info);
 
     if(r.isCloudflare()) {
-        m_errors.push_back("Cloudflare wall");
-        log("[" + m_site->url() + "][" + m_api->name() + "] Cloudflare wall for '" + r.url + "'", LogLevel::Error);
+        m_errors.push_back("Cloudflare check: open the site in your browser, then use Sites → Settings → Network → Import browser session");
+        log("[" + m_site->url() + "][" + m_api->name() + "] Cloudflare check for '" + r.url +
+                "'. Pass it in your browser, then import that session (site settings → Network → Import browser session, or "
+                "booru-grabber-cli -s " + m_site->url() + " --import-session FILE.har). Some sites also need an API key in the Login tab.",
+            LogLevel::Error);
         finish(false);
         return;
     }
@@ -407,7 +418,7 @@ void PageApi::parse(const net::Response& r) {
     int offset = (m_page - 1) * m_limit;
     SiteInfo info = m_site->info();
     ParsedPage page = endpoint ? endpoint->parse(r.body, r.status, offset, info)
-                               : (isGallery ? m_api->parseGallery(r.body, r.status, offset, info) : m_api->parsePage(r.body, r.status, offset, info));
+                               : (isGallery ? m_api->parseGallery(r.body, r.status, offset, info) : m_api->parsePage(r.body, r.status, offset, info, r.url.empty() ? m_url : r.url));
     if(!page.error.empty()) {
         m_errors.push_back(page.error);
         log("[" + m_site->url() + "][" + m_api->name() + "] " + page.error, LogLevel::Warning);
@@ -493,7 +504,8 @@ void PageApi::parse(const net::Response& r) {
             log("Wanting to skip " + std::to_string(skip) + " images but only " + std::to_string(m_images.size()) + " returned", LogLevel::Warning);
         }
     }
-    if(m_smart && (int)m_images.size() > m_limit) m_images.resize((size_t)m_limit);
+    // Sources with a fixed page size (forcedLimit) always show the whole page: page N is their page N
+    if(m_smart && m_api->forcedLimit() <= 0 && (int)m_images.size() > m_limit) m_images.resize((size_t)m_limit);
 
     log("[" + m_site->url() + "][" + m_api->name() + "] Parsed page `" + r.url + "`: " + std::to_string(m_images.size()) + " images (" +
             std::to_string(m_pageImageCount) + "), " + std::to_string(m_tags.size()) + " tags, " + std::to_string(imagesCount(true)) +

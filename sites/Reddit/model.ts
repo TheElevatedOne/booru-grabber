@@ -62,7 +62,7 @@ function parseImage(child: any): IImage | null {
         return null;
     }
 
-    const img: IImage = Grabber.mapFields(raw, map);
+    const img: IImage = BooruGrabber.mapFields(raw, map);
 
     // Galleries
     if (raw.is_gallery === true) {
@@ -85,7 +85,7 @@ function parseImage(child: any): IImage | null {
         img.height = raw.secure_media.oembed.height;
     }
     if (raw.is_video && raw.secure_media?.reddit_video) {
-        img.file_url = raw.secure_media.reddit_video.fallback_url; // FIXME: should use the HD url instead, but Grabber doesn't support playlist-based files
+        img.file_url = raw.secure_media.reddit_video.fallback_url; // FIXME: should use the HD url instead, but Booru Grabber doesn't support playlist-based files
         img.width = raw.secure_media.reddit_video.width;
         img.height = raw.secure_media.reddit_video.height;
     }

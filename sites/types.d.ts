@@ -879,8 +879,17 @@ interface IApi {
          */
         parseErrors?: boolean;
 
+        /**
+         * Whether `url` understands a pasted site URL as the search (a creator page, a post...).
+         * Without it, a search that is a single URL is loaded as-is.
+         */
+        urls?: boolean;
+
         url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined) => IRequest | IError | string;
-        parse: (src: string, statusCode: number) => IParsedSearch | IError;
+        /**
+         * @param url The URL that was loaded, for sources that build the next page's URL from it (cursors).
+         */
+        parse: (src: string, statusCode: number, url?: string) => IParsedSearch | IError;
     };
 
     /**
@@ -936,7 +945,7 @@ interface IApi {
 }
 
 /**
- * Main type to describe a Grabber source.
+ * Main type to describe a Booru Grabber source.
  */
 interface ISource {
     /**
@@ -1031,4 +1040,4 @@ interface IDownloader {
     }>;
 }
 
-declare const Grabber: any;
+declare const BooruGrabber: any;

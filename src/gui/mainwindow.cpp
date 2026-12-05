@@ -125,7 +125,7 @@ void MainWindow::buildMenu(GtkWidget* box) {
         if(auto* t = currentSearchTab()) closeTab(t);
     });
     menuSeparator(file);
-    menuItem(file, "_Import Grabber profile…", [this] { importGrabberDialog(window()); });
+    menuItem(file, "_Import old profile…", [this] { importOldProfileDialog(window()); });
     menuItem(file, "Open _download folder", [] { openUri(app().profile->savePath()); });
     menuItem(file, "Open _profile folder", [] { openUri(paths::configDir()); });
     menuSeparator(file);

@@ -245,11 +245,11 @@ static void copyOver(const std::string& from, const std::string& to, int& count)
     if(copyFile(from, to, true)) count++;
 }
 
-int importGrabberProfile(const std::string& fromDir) {
+int importOldProfile(const std::string& fromDir) {
     std::string from = expandHome(fromDir);
     if(!fileExists(buildPath(from, "settings.ini"))) return -1;
     std::string configDir = paths::configDir(), dataDir = paths::dataDir();
-    log("Importing the Grabber profile from " + from, LogLevel::Info);
+    log("Importing the old profile from " + from, LogLevel::Info);
     int count = 0;
 
     // Settings, without Qt-only binary state (window geometry, column layouts); merged over the current ones
@@ -266,7 +266,13 @@ int importGrabberProfile(const std::string& fromDir) {
             else
                 ++it;
         }
-        for(auto& [k, v] : ini.values) current.values[k] = v;
+        // The "grabber" meta-tag and tokens are called "app" here
+        for(auto& [k, v] : ini.values) {
+            IniValue nv = v;
+            for(auto& item : nv.items)
+                item = replaceAll(replaceAll(replaceAll(item, "grabber:", "app:"), "%grabber_", "%app_"), "%grabber%", "%app%");
+            current.values[k] = nv;
+        }
         if(current.save(paths::settingsFile())) count++;
     }
 
@@ -294,7 +300,7 @@ int importGrabberProfile(const std::string& fromDir) {
                 copyOver(buildPath(siteDir, "cookies.txt"), buildPath(dataDir, "legacy-cookies/" + site + ".txt"), count);
         }
     }
-    log("Imported " + std::to_string(count) + " files from the Grabber profile", LogLevel::Info);
+    log("Imported " + std::to_string(count) + " files from the old profile", LogLevel::Info);
     return count;
 }
 

@@ -6,7 +6,7 @@ const map = {
 };
 
 const buildImage = (data: any): IImage => {
-    const img: IImage = Grabber.mapFields(data, map);
+    const img: IImage = BooruGrabber.mapFields(data, map);
     img.tags =  Object.keys(data["tags"]);
 
     img.medias = [];

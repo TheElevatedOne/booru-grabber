@@ -73,7 +73,7 @@ export const source: ISource = {
                     if (search.ratios.length > 0) {
                         params["ratios"] = search.ratios.join(",");
                     }
-                    return "/api/v1/search?" + Grabber.buildQueryParams(params);
+                    return "/api/v1/search?" + BooruGrabber.buildQueryParams(params);
                 },
                 parse: (src: string): IParsedSearch => {
                     const map = {
@@ -93,7 +93,7 @@ export const source: ISource = {
 
                     const images: IImage[] = [];
                     for (const image of data["data"]) {
-                        const img: IImage = Grabber.mapFields(image, map);
+                        const img: IImage = BooruGrabber.mapFields(image, map);
                         img.page_url = "/api/v1/w/" + img.id;
                         img.rating = image.purity === "sfw" ? "safe" : (image.purity === "nsfw" ? "explicit" : "questionable");
                         img.ext = image.file_type === "image/png" ? "png" : (image.file_type === "image/jpeg" ? "jpg" : undefined);

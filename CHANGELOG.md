@@ -2,28 +2,39 @@
 
 ## 1.0.0
 
-First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Grabber](https://github.com/Bionus/imgbrd-grabber)
-7.14.0 without Qt.
+First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](https://github.com/Bionus/imgbrd-grabber)
+7.14.0.
 
 ### Added
 
-- GTK 3 interface with Grabber's layout: search tabs with a tags / favorites / view later / wiki sidebar,
+- GTK 3 interface with the Qt version's layout: search tabs with a tags / favorites / view later / wiki sidebar,
   Favorites, Downloads, Monitors and Log tabs, image viewer, site and settings dialogs. Colours follow the
   GTK theme, corners are square and the window uses the compositor's decorations.
 - Core library `libbooru-grabber.so` (GLib, libsoup 3, quickjs-ng, lexbor, libxml2, SQLite) shared by the
   GUI and the CLI.
-- `booru-grabber-cli` with the options of `Grabber-cli` (`-t -s -p -m -i -l -f`, `--return-count`,
+- `booru-grabber-cli` with the options of the Qt version's CLI (`-t -s -p -m -i -l -f`, `--return-count`,
   `--return-tags`, `--return-pure-tags`, `--return-images`, `--download`, `--json`, `--load-details`,
-  `--get-details`, `--load-tag-database`), plus `--list-sites`, `--profile`, `--portable` and
-  `--import-grabber`.
+  `--get-details`, `--load-tag-database`), plus `--list-sites`, `--profile`, `--portable`,
+  `--import-profile` and `--import-session`.
+- Bash, zsh and fish completions for both programs; `-s` completes the configured sites.
+- Browser sessions: **Sites → Settings → Network → Import browser session…** and `--import-session FILE` take a
+  site's cookies and User-Agent from a HAR capture or a cookies.txt file, for sites behind a sign-in or a
+  Cloudflare / DDoS-Guard check (FurAffinity, Sankaku Channel originals, pawchive).
+- Kemono-style archives: kemono.cr, coomer.st and pawchive.pw presets, and a new cum.st source. Searching with a
+  creator's link (`https://kemono.cr/patreon/user/123`, `fansly/user/456`) lists all their posts, a post's link
+  lists its files; each file of a post is downloaded. Sources can opt into handling pasted links (`search.urls`).
+- Sankaku source for Sankaku Channel and Idol Complex through their current JSON API, with cursor paging,
+  OAuth2 login (per-site `login/tokenUrl`) and signed original file URLs.
+- FurAffinity preset (www.furaffinity.net).
+- rule34.xxx and gelbooru.com API errors say where to set the user ID and API key they now require.
 - Three install modes from one build: an FHS install (`/usr/bin`, `/usr/lib`, `/usr/share/booru-grabber`,
   `/etc/booru-grabber`), a standalone directory (`packaging/make-portable.sh`, profile kept next to the
   program) and an AppImage (`packaging/build-appimage.sh`).
 - Settings in `$XDG_CONFIG_HOME/booru-grabber`, data in `$XDG_DATA_HOME/booru-grabber`, cache in
   `$XDG_CACHE_HOME/booru-grabber`, logs in `$XDG_STATE_HOME/booru-grabber`, system defaults in
   `/etc/booru-grabber/settings.ini` and `$XDG_CONFIG_DIRS`.
-- `--import-grabber DIR` and *File → Import Grabber profile…* copy settings, favorites, lists, the MD5
-  database, monitors, per-site settings and tag databases from a Grabber profile. Nothing is imported
+- `--import-profile DIR` and *File → Import old profile…* copy settings, favorites, lists, the MD5
+  database, monitors, per-site settings and tag databases from a profile of the Qt version. Nothing is imported
   automatically and the old profile is never modified.
 - Video playback through GStreamer (no GTK video sink plugin needed), optional tray icon through
   libayatana-appindicator, desktop notifications for monitors.
@@ -36,8 +47,13 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Grabber](https://git
 
 - Downloads without a configured folder go to `$XDG_PICTURES_DIR/Booru Grabber` instead of the working directory.
 - Files being viewed are stored in the cache directory instead of `$XDG_RUNTIME_DIR` (which is in RAM).
-- The download list (`restore.igl`), favorites, monitors and history keep Grabber's JSON formats; the
+- The download list (`restore.igl`), favorites, monitors and history keep the Qt version's JSON formats; the
   settings keep its INI format.
+- The `grabber:` meta-tag (`-grabber:downloaded`) and the `%grabber%`, `%grabber_version%`, `%grabber_branch%`
+  tokens are now `app:`, `%app%`, `%app_version%` and `%app_branch%`; imported profiles are converted. The
+  sources' JavaScript helper object is `BooruGrabber` and the default User-Agents say `BooruGrabber/<version>`.
+- Search results link to the site's web page (`%url_page%`, "Open in browser") instead of a JSON API URL;
+  details are still loaded from the API.
 - A single HTTP session with a persistent cookie jar and a 64 MB HTTP cache replaces the per-site Qt
   network managers; per-site concurrency and throttling are kept.
 
@@ -75,7 +91,14 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Grabber](https://git
 - Sites were contacted with empty login forms when no account was configured.
 - Loading the next page of a search on sites that page by cursor (e-hentai) failed with "You need valid previous
   page information": the page URL was computed before the previous page was known.
-- rule34.paheal.net returned no images after a change of its thumbnail markup, and returned MD5s with a leading `/`.
+- rule34.paheal.net returned no images after a change of its thumbnail markup, and returned MD5s with a leading `/`;
+  its post pages gave no tags and no file URL, and its search pages no tag list.
+- e621's HTML API found no images and no tags in its current markup (posts as `data-*` attributes).
+- FurAffinity post pages gave no file URL and no date after a markup change.
+- Kemono search failed with "The JSON API does not support arbitrary search" and its HTML fallback found nothing.
+- Next-page URLs given by a source (cursor paging) were ignored when the next page was created, and lost the
+  source's request headers.
+- Files of one post sharing the post's ID were treated as one image.
 - zerochan.net answered every request with its browser check (a project User-Agent is now sent).
 - safebooru.org, yande.re, konachan.com, rule34.paheal.net, rule34.us, kemono.cr, pawoo.net, Newgrounds and the
   Danbooru mirrors were contacted over HTTP first.
@@ -86,5 +109,5 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Grabber](https://git
 - Usage statistics (Google Analytics), the program updater and source registries (sources ship with the program).
 - MySQL/PostgreSQL commands (SQLite databases remain), OAuth 1 (no source used it), Windows file properties,
   and the "shut down / open CD tray after downloads" options.
-- The Gfycat, Hentai Cosplays, Sankaku, Slushe, Tumblr and Twitter sources, which were already disabled upstream.
+- The Gfycat, Hentai Cosplays, Slushe, Tumblr and Twitter sources, which were already disabled upstream.
 - The behoimi.org and tentaclerape.net presets: both sites are gone.

@@ -44,11 +44,11 @@ private:
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };
 
-// Imports a profile of the original Qt Grabber (settings, favorites, lists, MD5 database, per-site
+// Imports a profile of the original Qt program (settings, favorites, lists, MD5 database, per-site
 // settings and tag databases) into the booru-grabber directories. Only runs when asked for
-// (--import-grabber / the import menu entry); the old profile is never modified.
-// Returns the number of imported files, or -1 when `from` holds no Grabber profile.
-int importGrabberProfile(const std::string& from);
+// (--import-profile / the import menu entry); the old profile is never modified.
+// Returns the number of imported files, or -1 when `from` holds no old profile.
+int importOldProfile(const std::string& from);
 // Imports cookies.txt files left by the migration (Qt raw cookie format) into the cookie jar
 void importLegacyCookies();
 

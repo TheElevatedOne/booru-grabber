@@ -21,6 +21,6 @@ void showAbout(GtkWindow* parent);
 void md5DatabaseDialog(GtkWindow* parent);
 void emptyFoldersDialog(GtkWindow* parent);
 void tagLoaderDialog(GtkWindow* parent);
-void importGrabberDialog(GtkWindow* parent);
+void importOldProfileDialog(GtkWindow* parent);
 
 }  // namespace bg::gui

@@ -9,7 +9,8 @@ add_executable(booru-grabber-tests
   datetime_test.cpp
   filename_test.cpp
   filters_test.cpp
-  sources_test.cpp)
+  sources_test.cpp
+  browsersession_test.cpp)
 target_compile_options(booru-grabber-tests PRIVATE -Wall -Wextra)
 target_compile_definitions(booru-grabber-tests PRIVATE
   BG_TEST_SITES_SOURCE="${CMAKE_SOURCE_DIR}/sites"

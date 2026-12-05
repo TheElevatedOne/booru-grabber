@@ -15,7 +15,7 @@ function completeImage(img: IImage): IImage {
     }
 
     if (img.file_size) {
-        img.file_size = Grabber.fileSizeToInt(img.file_size);
+        img.file_size = BooruGrabber.fileSizeToInt(img.file_size);
     }
 
     return img;
@@ -85,9 +85,9 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
                     try {
-                        const search = Grabber.parseSearchQuery(query.search, meta);
+                        const search = BooruGrabber.parseSearchQuery(query.search, meta);
                         const sortPart = search.order ? (search.order in sortMap ? sortMap[search.order] : search.order) : "id";
-                        const pagePart = Grabber.pageUrl(query.page, previous, 100, "p={page}", "o={max}", "o={min}");
+                        const pagePart = BooruGrabber.pageUrl(query.page, previous, 100, "p={page}", "o={max}", "o={min}");
                         return "/" + formatSearch(search.query) + "?s=" + sortPart + "&xml&" + pagePart;
                     } catch (e: any) {
                         return { error: e.message };
@@ -95,8 +95,8 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedSearch => {
                     const fixedSrc = src.replace(/<div.*?>[\s\S]+?<\/div>/, "") // Fix malformed XML for multi-tag search
-                    const parsed = Grabber.parseXML(fixedSrc);
-                    const data = Grabber.makeArray(parsed.rss.channel.item);
+                    const parsed = BooruGrabber.parseXML(fixedSrc);
+                    const data = BooruGrabber.makeArray(parsed.rss.channel.item);
 
                     const images: IImage[] = [];
                     for (const image of data) {
@@ -106,7 +106,7 @@ export const source: ISource = {
                             tags: image["media:keywords"]["#text"].trim().split(", "),
                             preview_url: image["media:thumbnail"]["#text"] || image["media:thumbnail"]["@attributes"]["url"],
                         };
-                        img.id = Grabber.regexToConst("id", "/(?<id>\\d+)", img.page_url);
+                        img.id = BooruGrabber.regexToConst("id", "/(?<id>\\d+)", img.page_url);
                         if (image["media:content"]["@attributes"]["expression"] === "sample") {
                             img.sample_url = image["media:content"]["#text"] || image["media:content"]["@attributes"]["url"];
                             img.sample_width = image["media:content"]["@attributes"]["width"];
@@ -120,7 +120,7 @@ export const source: ISource = {
                     }
 
                     const imageCount = parsed.rss.channel.description
-                        ? Grabber.countToInt(Grabber.regexToConst("count", "has (?<count>[0-9,]+) .+? anime images", parsed.rss.channel.description["#text"]))
+                        ? BooruGrabber.countToInt(BooruGrabber.regexToConst("count", "has (?<count>[0-9,]+) .+? anime images", parsed.rss.channel.description["#text"]))
                         : undefined;
 
                     return {
@@ -137,22 +137,22 @@ export const source: ISource = {
             search: {
                 url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined): string | IError => {
                     try {
-                        const search = Grabber.parseSearchQuery(query.search, meta);
+                        const search = BooruGrabber.parseSearchQuery(query.search, meta);
                         const sortPart = search.order ? (search.order in sortMap ? sortMap[search.order] : search.order) : "id";
-                        const pagePart = Grabber.pageUrl(query.page, previous, 100, "p={page}", "o={max}", "o={min}");
+                        const pagePart = BooruGrabber.pageUrl(query.page, previous, 100, "p={page}", "o={max}", "o={min}");
                         return "/" + formatSearch(search.query) + "?s=" + sortPart + "&" + pagePart;
                     } catch (e: any) {
                         return { error: e.message };
                     }
                 },
                 parse: (src: string): IParsedSearch => {
-                    let wiki = Grabber.regexToConst("wiki", "<!--.*?shareaholic-canvas.*?-->\\s*<p>(?<wiki>.+?)</p>", src);
+                    let wiki = BooruGrabber.regexToConst("wiki", "<!--.*?shareaholic-canvas.*?-->\\s*<p>(?<wiki>.+?)</p>", src);
                     wiki = wiki ? wiki.replace(/href="\/([^"]+)"/g, 'href="$1"') : wiki;
                     return {
-                        tags: Grabber.regexToTags("<li[^>]*>\\s*<a [^>]+>(?<name>[^>]+)</a>\\s+(?:<span>(?<type>[^<]+) (?<count>[0-9]+)</span>|(?<type_2>[^<]*))\\s*</li>", src),
-                        images: Grabber.regexToImages("<a href=['\"]/(?<id>[^'\"]+)['\"][^>]*>[^<]*(?:<b>[^<]*</b>)?[^<]*(?:<span>[^<]*</span>)?[^<]*(?<image><img\\s*(?:data-)?src=['\"](?<preview_url>[^'\"]*)['\"][^>]+title=['\"](?<width>\\d+)x(?<height>\\d+) (?<file_size>[^'\"]+)['\"][^>]*/?>)", src).map(completeImage),
-                        pageCount: Grabber.countToInt(Grabber.regexToConst("page", "page (?:[0-9,]+) of (?<page>[0-9,]+)", src)),
-                        imageCount: Grabber.countToInt(Grabber.regexToConst("count", "has (?<count>[0-9,]+) .+? anime images", src)),
+                        tags: BooruGrabber.regexToTags("<li[^>]*>\\s*<a [^>]+>(?<name>[^>]+)</a>\\s+(?:<span>(?<type>[^<]+) (?<count>[0-9]+)</span>|(?<type_2>[^<]*))\\s*</li>", src),
+                        images: BooruGrabber.regexToImages("<a href=['\"]/(?<id>[^'\"]+)['\"][^>]*>[^<]*(?:<b>[^<]*</b>)?[^<]*(?:<span>[^<]*</span>)?[^<]*(?<image><img\\s*(?:data-)?src=['\"](?<preview_url>[^'\"]*)['\"][^>]+title=['\"](?<width>\\d+)x(?<height>\\d+) (?<file_size>[^'\"]+)['\"][^>]*/?>)", src).map(completeImage),
+                        pageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("page", "page (?:[0-9,]+) of (?<page>[0-9,]+)", src)),
+                        imageCount: BooruGrabber.countToInt(BooruGrabber.regexToConst("count", "has (?<count>[0-9,]+) .+? anime images", src)),
                         wiki,
                     };
                 },
@@ -163,9 +163,9 @@ export const source: ISource = {
                 },
                 parse: (src: string): IParsedDetails => {
                     return {
-                        tags: Grabber.regexToTags('<li[^>]*>\\s*<a[^>]+>\\s*(?:<img src="[^"]*/(?<type_3>[^"]+)\\.svg"[^>]*>\\s*)?(?<name>[^>]+?)\\s*</a>\\s+(?:<span>(?<type>[^<]+) (?<count>[0-9]+)</span>|(?<type_2>[^<]*))\\s*</li>', src),
-                        imageUrl: Grabber.regexToConst("url", '<div id="large">\\s*<a href="(?<url>[^"]+)"[^>]* tabindex="1">', src),
-                        createdAt: Grabber.regexToConst("date", 'Entry by <a href="[^"]+">[^<]+</a>\\s*<span title="(?<date>[^"]+)">', src),
+                        tags: BooruGrabber.regexToTags('<li[^>]*>\\s*<a[^>]+>\\s*(?:<img src="[^"]*/(?<type_3>[^"]+)\\.svg"[^>]*>\\s*)?(?<name>[^>]+?)\\s*</a>\\s+(?:<span>(?<type>[^<]+) (?<count>[0-9]+)</span>|(?<type_2>[^<]*))\\s*</li>', src),
+                        imageUrl: BooruGrabber.regexToConst("url", '<div id="large">\\s*<a href="(?<url>[^"]+)"[^>]* tabindex="1">', src),
+                        createdAt: BooruGrabber.regexToConst("date", 'Entry by <a href="[^"]+">[^<]+</a>\\s*<span title="(?<date>[^"]+)">', src),
                     };
                 },
             },

@@ -444,7 +444,8 @@ bool DownloadQueryImage::fromJson(const nlohmann::json& j, Profile* profile) {
 PackLoader::PackLoader(Profile* profile, DownloadQueryGroup query, int packSize) : m_profile(profile), m_query(std::move(query)), m_packSize(packSize) {}
 
 static std::string imageKey(const ImagePtr& img) {
-    if(img->id()) return img->site()->url() + "#" + std::to_string(img->id());
+    // Files of one post share its ID (Kemono-style archives): keep them apart by their file
+    if(img->id()) return img->site()->url() + "#" + std::to_string(img->id()) + "#" + img->url();
     if(!img->md5().empty()) return img->md5();
     // Sources without IDs (booru.io) identify their images with an "identity" object or the page URL
     nlohmann::json identity = img->identity(false);
