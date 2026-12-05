@@ -25,6 +25,10 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
   lists its files; each file of a post is downloaded. Sources can opt into handling pasted links (`search.urls`).
 - Sankaku source for Sankaku Channel and Idol Complex through their current JSON API, with cursor paging,
   OAuth2 login (per-site `login/tokenUrl`) and signed original file URLs.
+- Tag files: **Settings → Saving → Tag files** and `--tags-file` save a `.txt` file next to each download, with
+  the same name and the file's tags separated by `, ` (separator and underscores configurable).
+- File type filter: **Settings → Saving → Don't download these file types** and `--skip-ext=mp4,gif` skip files with
+  those extensions.
 - FurAffinity preset (www.furaffinity.net).
 - rule34.xxx and gelbooru.com API errors say where to set the user ID and API key they now require.
 - Three install modes from one build: an FHS install (`/usr/bin`, `/usr/lib`, `/usr/share/booru-grabber`,

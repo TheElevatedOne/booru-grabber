@@ -59,9 +59,27 @@ int ImageDownloader::needExactTags() const {
     return need;
 }
 
+// File types the user chose not to download (Save/skipExtensions: "mp4 gif webm")
+static bool skippedExtension(Profile* profile, const std::string& ext) {
+    if(ext.empty()) return false;
+    std::string e = toLower(ext) == "jpeg" ? "jpg" : toLower(ext);
+    for(auto& x : splitAny(toLower(profile->settings().get("Save/skipExtensions")), " ,;", true)) {
+        std::string t = trim(x);
+        if(!t.empty() && t[0] == '.') t = t.substr(1);
+        if(t == "jpeg") t = "jpg";
+        if(t == e) return true;
+    }
+    return false;
+}
+
 void ImageDownloader::save(Done done) {
     m_done = std::move(done);
     m_running = true;
+    if(skippedExtension(m_profile, m_image->extension())) {
+        log("Skipped file type ." + m_image->extension() + ": " + m_image->url(), LogLevel::Info);
+        finish(makeResult({""}, SaveResult::Blacklisted));
+        return;
+    }
     Site* site = m_image->site();
     Settings& s = m_profile->settings();
     StringList forced = site && !site->apis().empty() ? site->apis().front()->forcedTokens() : StringList();
@@ -86,6 +104,9 @@ void ImageDownloader::save(Done done) {
     int needTags = std::max(needExactTags(), fnLevel);
     bool filenameNeedTags = needTags == 2 || (needTags == 1 && m_image->hasUnknownTag());
     bool blacklistNeedTags = m_blacklist && !m_blacklist->empty() && m_image->tags().empty();
+    // Tag files: load the tags from the details when the listing had none (sites without tags have no details API)
+    if(s.getBool("Save/tagFile", false) && m_image->tags().empty() && m_image->sitePtr() && m_image->sitePtr()->detailsApi())
+        blacklistNeedTags = true;
     if(!blacklistNeedTags && !needFileUrl && !needUgoira && (!m_loadTags || !m_paths.empty() || !filenameNeedTags)) {
         loadedSave(Image::LoadResult::Ok);
         return;
@@ -143,6 +164,13 @@ void ImageDownloader::loadedSave(Image::LoadResult result) {
         }
     }
     if(m_temporaryPath.empty()) m_temporaryPath = m_paths[0] + ".tmp";
+
+    // The file URL may only be known after loading the details
+    if(skippedExtension(m_profile, m_image->extension())) {
+        log("Skipped file type ." + m_image->extension() + ": " + m_image->url(), LogLevel::Info);
+        finish(makeResult({""}, SaveResult::Blacklisted));
+        return;
+    }
 
     if(m_blacklist) {
         StringList detected = m_blacklist->match(m_image->tokens());

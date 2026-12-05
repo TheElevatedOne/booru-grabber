@@ -158,6 +158,13 @@ booru-grabber-cli -t "cat_ears rating:general" -s safebooru.org -m 3 -l ~/Pictur
 Downloaded 3, already existed 0, ignored 0, not found 0, errors 0
 ```
 
+Add `--tags-file` to also write `aafb85d1261beca56442277347b82555.txt` with the file's tags separated by commas
+(`1girl, animal_ears, cat_ears, …`). In the GUI it's **Settings → Saving → Tag files**, where you can also change the
+separator and replace underscores with spaces. Files without tags (Kemono-style posts) get no text file.
+
+To leave some file types out, add `--skip-ext=mp4,webm,gif`, or fill **Settings → Saving → Don't download these file
+types**. Skipped files count as ignored.
+
 The options are those of the original Qt CLI, and its two-letter forms (`-rc`, `-rt`, `-tb`, …) still work:
 
 ```text
@@ -194,6 +201,8 @@ Application Options:
   --return-pure-tags                    Return the tag list of the sources (-rp)
   --return-images                       Return the found images (-ri)
   --download                            Download the found images
+  --skip-ext=mp4,gif,...                Don't download files with these extensions
+  --tags-file                           Save the tags of each downloaded file in a .txt file next to it
   --list-sites                          List the configured sites and their sources
   --import-session=FILE                 Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit
   --profile=DIR                         Keep all settings and data in this directory

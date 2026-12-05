@@ -1037,6 +1037,19 @@ std::string Image::postSaving(std::string path, SizeType sz, bool addMd5, bool s
         }
     }
 
+    // Tags next to the file: "name.txt" with "tag1, tag2, …" (only for images that have tags)
+    if(!basic && s.getBool("Save/tagFile", false) && !m_tags.empty()) {
+        std::string sep = s.get("Save/tagFileSeparator", ", ");
+        bool spaces = s.getBool("Save/tagFileSpaces", false);
+        std::string text;
+        for(auto& tag : m_tags) {
+            std::string t = tag.text();
+            if(spaces) std::replace(t.begin(), t.end(), '_', ' ');
+            text += (text.empty() ? "" : sep) + t;
+        }
+        writeFile(setExtension(path, "") + ".txt", text + "\n");
+    }
+
     if(addMd5) m_profile->addMd5(md5(), path);
     setSavePath(path, sz);
     return path;
@@ -1046,6 +1059,7 @@ void Image::remove(const StringList& files) {
     Settings& s = m_profile->settings();
     for(auto& path : files) {
         removeFile(path);
+        if(s.getBool("Save/tagFile", false)) removeFile(setExtension(path, "") + ".txt");
         for(auto& group : s.childGroups("LogFiles")) {
             std::string g = "LogFiles/" + group + "/";
             int locationType = (int)s.getInt(g + "locationType");

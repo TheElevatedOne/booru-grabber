@@ -18,8 +18,8 @@ namespace {
 
 struct CliOptions {
     gchar *tags = nullptr, *sources = nullptr, *location = nullptr, *filename = nullptr, *user = nullptr, *password = nullptr;
-    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr, *parseFile = nullptr, *parseApi = nullptr, *importSession = nullptr;
-    gboolean parseDetails = FALSE;
+    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr, *parseFile = nullptr, *parseApi = nullptr, *importSession = nullptr, *skipExt = nullptr;
+    gboolean parseDetails = FALSE, tagsFile = FALSE;
     gchar *profile = nullptr, *importProfile = nullptr;
     gint page = 1, max = -1, perpage = 20, tagsMin = 0;
     gboolean blacklist = FALSE, noDuplicates = FALSE, debug = FALSE, ignoreError = FALSE, noLogin = FALSE, json = FALSE;
@@ -165,6 +165,8 @@ int main(int argc, char** argv) {
         {"return-pure-tags", 0, 0, G_OPTION_ARG_NONE, &o.returnPureTags, "Return the tag list of the sources (-rp)", nullptr},
         {"return-images", 0, 0, G_OPTION_ARG_NONE, &o.returnImages, "Return the found images (-ri)", nullptr},
         {"download", 0, 0, G_OPTION_ARG_NONE, &o.download, "Download the found images", nullptr},
+        {"skip-ext", 0, 0, G_OPTION_ARG_STRING, &o.skipExt, "Don't download files with these extensions", "mp4,gif,..."},
+        {"tags-file", 0, 0, G_OPTION_ARG_NONE, &o.tagsFile, "Save the tags of each downloaded file in a .txt file next to it", nullptr},
         {"list-sites", 0, 0, G_OPTION_ARG_NONE, &o.listSites, "List the configured sites and their sources", nullptr},
         {"import-session", 0, 0, G_OPTION_ARG_FILENAME, &o.importSession,
          "Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit", "FILE"},
@@ -218,6 +220,23 @@ int main(int argc, char** argv) {
     Profile profile;
     importLegacyCookies();
     Settings& s = profile.settings();
+    // Options that change settings only for this run: restored before the profile saves them
+    struct Restore {
+        Settings& s;
+        std::vector<std::pair<std::string, std::string>> saved;
+        void set(const std::string& k, const std::string& v) {
+            saved.emplace_back(k, s.containsOwn(k) ? s.get(k) : std::string("\x01"));
+            s.set(k, v);
+        }
+        ~Restore() {
+            for(auto it = saved.rbegin(); it != saved.rend(); ++it) {
+                if(it->second == "\x01") s.remove(it->first);
+                else s.set(it->first, it->second);
+            }
+        }
+    } temp{s, {}};
+    if(o.tagsFile) temp.set("Save/tagFile", "true");
+    if(o.skipExt) temp.set("Save/skipExtensions", o.skipExt);
 
     if(o.listSites) {
         for(auto& [url, site] : profile.sites()) printf("%s\t%s\n", url.c_str(), site->type().c_str());

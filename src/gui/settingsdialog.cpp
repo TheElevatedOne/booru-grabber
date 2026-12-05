@@ -150,7 +150,7 @@ struct Builder {
 
 }  // namespace
 
-void settingsDialog(GtkWindow* parent) {
+void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     Profile* p = app().profile;
     Settings& s = p->settings();
     GtkWidget* d = dialog(parent, "Settings", 900, 640);
@@ -210,10 +210,15 @@ void settingsDialog(GtkWindow* parent) {
     b.header("Downloading");
     b.boolean("Save/downloadoriginals", "Download originals (not samples)", true);
     b.boolean("Save/samplefallback", "Use the sample when the original is missing", true);
+    b.text("Save/skipExtensions", "Don't download these file types", "", "Extensions separated by spaces or commas, e.g. \"mp4 webm gif\"");
     b.integer("Save/simultaneous", "Simultaneous downloads", 1, 1, 10);
     b.boolean("Save/keepDate", "Set the file date to the upload date", true);
     b.boolean("Save/headerDetection", "Fix wrong extensions from the file contents", true);
     b.choice("Save/multiple_files", "When a filename gives several paths", "copy", {"copy", "link"}, {"Copy the file", "Create symbolic links"});
+    b.header("Tag files");
+    b.boolean("Save/tagFile", "Save the tags in a .txt file next to each file", false);
+    b.text("Save/tagFileSeparator", "Separator", ", ");
+    b.boolean("Save/tagFileSpaces", "Replace underscores with spaces", false);
     b.header("Filenames");
     b.boolean("Save/noJpeg", "Use .jpg instead of .jpeg", true);
     b.boolean("Save/replaceblanks", "Keep underscores in tags (don't replace them with spaces)", false);
@@ -422,6 +427,7 @@ void settingsDialog(GtkWindow* parent) {
     b.boolean("Monitoring/closeToTray", "Closing the window keeps running in the tray", false);
 
     gtk_widget_show_all(d);
+    if(!startPage.empty()) gtk_stack_set_visible_child_name(GTK_STACK(stack), startPage.c_str());
     if(runDialog(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
         for(auto& f : b.savers) f();
         s.sync();

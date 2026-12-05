@@ -24,7 +24,7 @@ _booru_grabber_cli()
             return
             ;;
         -t | --tags | -f | --filename | -u | --user | -w | --password | --tags-blacklist | -r | --postfilter | \
-            --tags-format | --proxy | --get-details | -p | --page | -m | --max | -i | --perpage | --tags-min)
+            --tags-format | --proxy | --get-details | --skip-ext | -p | --page | -m | --max | -i | --perpage | --tags-min)
             return
             ;;
     esac
@@ -33,7 +33,7 @@ _booru_grabber_cli()
             -f --filename -u --user -w --password -b --blacklist --tags-blacklist -r --postfilter -n --no-duplicates
             -d --debug --tags-min --tags-format --ignore-error --proxy --no-login -j --json --load-details
             --get-details --load-tag-database --return-count --return-tags --return-pure-tags --return-images
-            --download --list-sites --profile --portable --import-profile --import-session -v --version' -- "$cur"))
+            --download --tags-file --skip-ext --list-sites --profile --portable --import-profile --import-session -v --version' -- "$cur"))
     fi
 } &&
     complete -F _booru_grabber_cli booru-grabber-cli

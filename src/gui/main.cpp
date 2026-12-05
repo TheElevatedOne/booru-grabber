@@ -131,8 +131,8 @@ void onStartup(GtkApplication* gtkApp) {
     if(g_opts.screenshot && g_opts.screenshotPage) {
         g_timeout_add_seconds((guint)std::max(1, g_opts.screenshotDelay / 2), [](gpointer) -> gboolean {
             std::string page = g_opts.screenshotPage;
-            if(page == "settings")
-                settingsDialog(g_window->window());  // runs its own loop until the screenshot closes it
+            if(page.rfind("settings", 0) == 0)  // "settings" or "settings:<page id>"
+                settingsDialog(g_window->window(), page.size() > 9 ? page.substr(9) : "");  // runs its own loop until the screenshot closes it
             else if(!g_window->showPage(page))
                 log("Unknown page for --screenshot-page: " + page, LogLevel::Warning);
             return G_SOURCE_REMOVE;

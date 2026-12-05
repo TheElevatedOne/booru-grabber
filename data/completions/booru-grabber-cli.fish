@@ -35,6 +35,8 @@ complete -c booru-grabber-cli -l return-tags -d 'Return the tags of a search'
 complete -c booru-grabber-cli -l return-pure-tags -d 'Return the tag list of the sources'
 complete -c booru-grabber-cli -l return-images -d 'Return the found images'
 complete -c booru-grabber-cli -l download -d 'Download the found images'
+complete -c booru-grabber-cli -l tags-file -d 'Save the tags of each downloaded file in a .txt file next to it'
+complete -c booru-grabber-cli -l skip-ext -x -d "Don't download files with these extensions"
 complete -c booru-grabber-cli -l list-sites -d 'List the configured sites'
 complete -c booru-grabber-cli -l profile -x -a '(__fish_complete_directories)' -d 'Keep all settings and data in this directory'
 complete -c booru-grabber-cli -l portable -d 'Keep settings and data next to the program'

@@ -37,6 +37,8 @@ _arguments -s \
     '--return-pure-tags[return the tag list of the sources]' \
     '--return-images[return the found images]' \
     '--download[download the found images]' \
+    '--tags-file[save the tags of each downloaded file in a .txt file next to it]' \
+    '--skip-ext=[don'\''t download files with these extensions]:extensions' \
     '--list-sites[list the configured sites]' \
     '--profile=[keep all settings and data in this directory]:folder:_files -/' \
     '--portable[keep settings and data next to the program]' \
