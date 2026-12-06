@@ -30,6 +30,8 @@ public:
     void openViewer(const std::vector<ImagePtr>& images, size_t index, SearchTab* from = nullptr);
     void tagMenu(const std::string& tag, GdkEvent* event, SearchTab* from = nullptr);
     void openSearch(const std::string& tags, bool newTab, SearchTab* from = nullptr);
+    std::string destinationFolder() const;
+    std::string destinationFilename() const;
     void addImageToDownloads(const ImagePtr& img);
     void addSearchToDownloads(SearchTab* tab, bool allPages);
     void showDownloads();
@@ -61,6 +63,8 @@ private:
     GtkWidget* m_favoritesList;
     GtkWidget* m_kflList;
     GtkWidget* m_wikiLabel;
+    GtkWidget* m_destFolder = nullptr;  // Destination panel: folder and filename for "Get" buttons
+    GtkWidget* m_destName = nullptr;
     GtkWidget* m_status;
     GtkWidget* m_downloadStatus;
     std::vector<SearchTab*> m_tabs;

@@ -1,4 +1,5 @@
 #include "gui/searchtab.hpp"
+#include "core/monitoring.hpp"
 
 #include <algorithm>
 
@@ -14,6 +15,15 @@
 namespace bg::gui {
 
 // ---- tag completion (completes the word under the cursor) ------------------------------
+
+// Tab titles: whole up to 30 characters (the notebook would otherwise squeeze an ellipsized label)
+static std::string shortTitle(const std::string& t) {
+    gchar* valid = g_utf8_make_valid(t.c_str(), -1);
+    std::string r = valid;
+    if(g_utf8_strlen(valid, -1) > 30) r = std::string(valid, g_utf8_offset_to_pointer(valid, 29) - valid) + "…";
+    g_free(valid);
+    return r;
+}
 
 static std::string lastWord(const std::string& text) {
     size_t sp = text.find_last_of(' ');
@@ -133,7 +143,7 @@ void SearchTab::build() {
     m_prevBtn = iconButton("go-previous-symbolic", "Previous page");
     m_pageSpin = spin(1, 100000, 1);
     gtk_widget_set_tooltip_text(m_pageSpin, "Page");
-    gtk_entry_set_width_chars(GTK_ENTRY(m_pageSpin), 5);
+    gtk_entry_set_width_chars(GTK_ENTRY(m_pageSpin), 3);
     m_nextBtn = iconButton("go-next-symbolic", "Next page");
     m_lastBtn = iconButton("go-last-symbolic", "Last page");
     onClicked(m_firstBtn, [this] { navigate(1); });
@@ -148,7 +158,7 @@ void SearchTab::build() {
     gtk_box_pack_start(GTK_BOX(bottom), gtk_separator_new(GTK_ORIENTATION_VERTICAL), FALSE, FALSE, 4);
     m_perPageSpin = spin(1, 1000, (double)profile->settings().getInt("limit", 20));
     gtk_widget_set_tooltip_text(m_perPageSpin, "Images per page");
-    gtk_entry_set_width_chars(GTK_ENTRY(m_perPageSpin), 4);
+    gtk_entry_set_width_chars(GTK_ENTRY(m_perPageSpin), 3);
     gtk_box_pack_start(GTK_BOX(bottom), m_perPageSpin, FALSE, FALSE, 0);
     m_mergeCheck = gtk_check_button_new_with_label("Merge");
     gtk_widget_set_tooltip_text(m_mergeCheck, "Show the results of all selected sites in one grid, without duplicates");
@@ -161,25 +171,42 @@ void SearchTab::build() {
     gtk_label_set_ellipsize(GTK_LABEL(m_status), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(bottom), m_status, TRUE, TRUE, 4);
 
-    GtkWidget* getSel = iconButton("object-select-symbolic", "Get selected: add the selected images (Ctrl+click) to the downloads");
+    // Actions, in the Qt version's order: Monitor, Get selected, Get this page, Get all
+    GtkWidget* monitor = button("Monitor", nullptr, "Monitor this search for new images");
+    onClicked(monitor, [this] {
+        Monitor m;
+        Settings& s = app().profile->settings();
+        m.interval = (int)s.getInt("Monitoring/defaultInterval", 86400);
+        m.delay = (int)s.getInt("Monitoring/defaultDelay", 0);
+        m.download = s.getBool("Monitoring/defaultDownloadEnabled", false);
+        m.notify = s.getBool("Monitoring/defaultNotificationEnabled", true);
+        m.sites = m_sites;
+        m.query.tags = split(query(), ' ', true);
+        m.postFilters = postFilters();
+        m.lastSuccess = DateTime::nowUtc();
+        if(editMonitorDialog(toplevel(m_root), m, true)) {
+            app().profile->monitors().push_back(m);
+            app().profile->syncMonitors();
+            app().profile->monitorsChanged.emit();
+        }
+    });
+    GtkWidget* getSel = button("Get selected", nullptr, "Add the selected images (Ctrl+click) to the downloads");
     onClicked(getSel, [this] {
         for(auto& img : selectedImages()) m_window->addImageToDownloads(img);
         m_selected.clear();
         refreshStates();
     });
-    GtkWidget* getPage = button("Get page", "document-save-symbolic", "Add the images of this page to the downloads");
+    GtkWidget* getPage = button("Get this page", nullptr, "Add the images of this page to the downloads");
     onClicked(getPage, [this] { m_window->addSearchToDownloads(this, false); });
-    GtkWidget* getAll = button("Get all", "document-save-as-symbolic", "Add every result of this search to the downloads");
+    GtkWidget* getAll = button("Get all", nullptr, "Add every result of this search to the downloads");
     onClicked(getAll, [this] { m_window->addSearchToDownloads(this, true); });
-    for(GtkWidget* w : {getSel, getPage, getAll}) gtk_box_pack_end(GTK_BOX(bottom), w, FALSE, FALSE, 0);
+    if(m_gallery) gtk_widget_set_sensitive(monitor, FALSE);
+    for(GtkWidget* w : {getAll, getPage, getSel, monitor}) gtk_box_pack_end(GTK_BOX(bottom), w, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(m_root), bottom, FALSE, FALSE, 0);
 
     // Tab label
     m_tabLabel = hbox(4);
     m_titleLabel = label(m_gallery ? "Gallery" : "Search");
-    gtk_label_set_ellipsize(GTK_LABEL(m_titleLabel), PANGO_ELLIPSIZE_END);
-    gtk_label_set_max_width_chars(GTK_LABEL(m_titleLabel), 24);
-    gtk_label_set_width_chars(GTK_LABEL(m_titleLabel), 6);
     GtkWidget* close = gtk_button_new_from_icon_name("window-close-symbolic", GTK_ICON_SIZE_MENU);
     gtk_button_set_relief(GTK_BUTTON(close), GTK_RELIEF_NONE);
     gtk_widget_set_tooltip_text(close, "Close tab");
@@ -271,7 +298,7 @@ void SearchTab::search(int page) {
     clearResults();
     m_page = std::max(1, page);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(m_pageSpin), m_page);
-    gtk_label_set_text(GTK_LABEL(m_titleLabel), title().c_str());
+    gtk_label_set_text(GTK_LABEL(m_titleLabel), shortTitle(title()).c_str());
     gtk_widget_set_tooltip_text(m_titleLabel, title().c_str());
 
     SearchQuery q;
@@ -421,22 +448,31 @@ void SearchTab::rebuildGrid() {
         Page* page = pit->second.get();
         auto errIt = m_errors.find(url);
         if(!merge || m_sites.size() == 1) {
-            std::string header = page->site()->name();
-            if(errIt != m_errors.end())
-                header += " — " + errIt->second;
-            else if(!page->isLoaded())
-                header += " — loading…";
-            else {
-                int count = page->imagesCount();
-                header += " — " + std::to_string(page->images().size()) + " images" + (count > 0 ? " of " + std::to_string(count) : "");
+            // Like the Qt version: "<site> - Page 1 of 357276 (20 of 7145512)", "No result" or the error
+            std::string base = page->site()->baseUrl();
+            std::string header = "<a href=\"" + htmlEscape(base) + "\">" + htmlEscape(page->site()->name()) + "</a> - ";
+            if(errIt != m_errors.end()) {
+                header += "No result: " + htmlEscape(errIt->second);
+            } else if(!page->isLoaded()) {
+                header += "Loading…";
+            } else if(page->images().empty()) {
+                header += "No result";
+            } else {
+                auto num = [](int sure, int max) {
+                    if(sure > 0) return formatThousands(sure);
+                    if(max > 0) return "~" + formatThousands(max);
+                    return std::string("?");
+                };
+                int pages = page->pagesCount(false), images = page->imagesCount(false);
+                header += "Page " + std::to_string(page->page()) + " of " + num(pages, page->pagesCount()) + " (" + std::to_string(page->images().size()) +
+                          " of " + num(images, page->imagesCount()) + ")";
                 if(page->filteredImageCount() > 0) header += ", " + std::to_string(page->filteredImageCount()) + " filtered";
             }
-            if(m_sites.size() > 1 || errIt != m_errors.end()) {
-                GtkWidget* h = label(header);
-                addClass(h, "bg-site-header");
-                if(errIt != m_errors.end()) addClass(h, "error");
-                gtk_box_pack_start(GTK_BOX(m_resultsBox), h, FALSE, FALSE, 0);
-            }
+            GtkWidget* h = label("");
+            gtk_label_set_markup(GTK_LABEL(h), header.c_str());
+            addClass(h, "bg-site-header");
+            if(errIt != m_errors.end()) addClass(h, "error");
+            gtk_box_pack_start(GTK_BOX(m_resultsBox), h, FALSE, FALSE, 0);
         }
         GtkWidget* fb = nullptr;
         if(merge) {
@@ -611,7 +647,7 @@ void SearchTab::fromJson(const nlohmann::json& j) {
     if(j.contains("mergeResults") && j["mergeResults"].is_boolean())
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_mergeCheck), j["mergeResults"].get<bool>());
     if(j.contains("page") && j["page"].is_number()) m_page = std::max(1, j["page"].get<int>());
-    gtk_label_set_text(GTK_LABEL(m_titleLabel), title().c_str());
+    gtk_label_set_text(GTK_LABEL(m_titleLabel), shortTitle(title()).c_str());
 }
 
 }  // namespace bg::gui

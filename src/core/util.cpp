@@ -250,9 +250,13 @@ std::string formatFilesize(double size) {
         size /= 1024;
         power++;
     }
-    double round = size > 100 ? 1 : (size >= 10 ? 10 : 100);
-    double rounded = std::round(size * round) / round;
-    return fromDouble(rounded) + " " + units[power];
+    // 2 decimals below 10, 1 below 100, none above; no trailing zeros ("3.03 MiB", "45 MiB")
+    std::string s = fromDouble(size, size > 100 ? 0 : (size >= 10 ? 1 : 2));
+    if(s.find('.') != std::string::npos) {
+        while(s.back() == '0') s.pop_back();
+        if(s.back() == '.') s.pop_back();
+    }
+    return s + " " + units[power];
 }
 
 long long parseFileSize(const std::string& str) {

@@ -103,6 +103,8 @@ GdkPixbuf* appIcon(int size);
 
 // Colours of tag types and image states from the settings, falling back to theme-friendly defaults
 std::string tagColor(const std::string& key);
+// 7145512 → "7,145,512"
+std::string formatThousands(long long n);
 std::string tagMarkup(const std::string& text, const std::string& type, int count = 0, bool showCount = false);
 std::string tagColorKey(const std::string& tag, const std::string& type);
 

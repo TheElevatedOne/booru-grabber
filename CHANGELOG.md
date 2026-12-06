@@ -25,6 +25,12 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
   lists its files; each file of a post is downloaded. Sources can opt into handling pasted links (`search.urls`).
 - Sankaku source for Sankaku Channel and Idol Complex through their current JSON API, with cursor paging,
   OAuth2 login (per-site `login/tokenUrl`) and signed original file URLs.
+- Closer to the Qt version's main window: search tabs come before Favorites / Downloads / Monitors / Log, each site's
+  results start with "<site> - Page 1 of 10,437 (20 of 208,730)" or "No result", the tag list is sorted by
+  frequency, a **Destination** panel (folder, filename, Reset / Save) sits under it, and the bottom bar has
+  **Monitor**, **Get selected**, **Get this page** and **Get all**.
+- **Batch download** window when downloads start: overall and current-file progress, one row per file (status, batch,
+  URL, size, speed, progress), follow, copy links, "When the download is finished", Pause / Cancel.
 - Tag files: **Settings → Saving → Tag files** and `--tags-file` save a `.txt` file next to each download, with
   the same name and the file's tags separated by `, ` (separator and underscores configurable).
 - File type filter: **Settings → Saving → Don't download these file types** and `--skip-ext=mp4,gif` skip files with
@@ -83,6 +89,8 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 - The thumbnail colour of images without a parent page (restored downloads) crashed the program.
 - `%num:noext%` picked a wrong number when existing files had another extension, and kept tokens lost the
   separators between their options.
+- File sizes were shown with floating-point noise (`3.0299999999999998 MiB`).
+- The CLI hung instead of exiting when no `-s` site was valid.
 - Dates with half-hour offsets (`+0530`) were shifted by 5.3 hours.
 - File sizes written as `KiB`/`MiB` were not understood by filters.
 - Failed copies and cross-filesystem moves were reported as saved.

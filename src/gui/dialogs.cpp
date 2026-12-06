@@ -55,7 +55,7 @@ std::vector<std::pair<std::string, std::string>> webServices() {
 }
 
 // Label showing whether a filename format is valid
-static GtkWidget* filenameValidator(GtkWidget* entryWidget) {
+GtkWidget* filenameValidator(GtkWidget* entryWidget) {
     GtkWidget* l = label("");
     gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
     auto update = [entryWidget, l] {

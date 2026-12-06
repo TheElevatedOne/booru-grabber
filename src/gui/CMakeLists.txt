@@ -11,6 +11,7 @@ add_executable(booru-grabber
   viewer.cpp
   videoplayer.cpp
   downloadstab.cpp
+  batchwindow.cpp
   favoritestab.cpp
   monitorstab.cpp
   logtab.cpp

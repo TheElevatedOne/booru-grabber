@@ -339,11 +339,20 @@ std::string tagColorKey(const std::string& tag, const std::string& type) {
     return contains(known, plural) ? plural : "generals";
 }
 
+std::string formatThousands(long long n) {
+    std::string d = std::to_string(n < 0 ? -n : n), out;
+    for(size_t i = 0; i < d.size(); i++) {
+        if(i > 0 && (d.size() - i) % 3 == 0) out += ',';
+        out += d[i];
+    }
+    return (n < 0 ? "-" : "") + out;
+}
+
 std::string tagMarkup(const std::string& text, const std::string& type, int count, bool showCount) {
     std::string color = tagColor(tagColorKey(text, type));
     std::string display = htmlEscape(replaceAll(text, "_", " "));
     std::string out = color.empty() ? display : "<span foreground=\"" + color + "\">" + display + "</span>";
-    if(showCount && count > 0) out += " <small><span alpha=\"60%\">" + std::to_string(count) + "</span></small>";
+    if(showCount && count > 0) out += " <small><span alpha=\"60%\">(" + formatThousands(count) + ")</span></small>";
     return out;
 }
 

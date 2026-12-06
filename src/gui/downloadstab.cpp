@@ -1,4 +1,5 @@
 #include "gui/downloadstab.hpp"
+#include "gui/batchwindow.hpp"
 
 #include "core/profile.hpp"
 #include "core/site.hpp"
@@ -62,6 +63,7 @@ DownloadsTab::DownloadsTab() {
     m_startBtn = button("_Start", "media-playback-start-symbolic", "Download the selected searches, or everything when nothing is selected");
     onClicked(m_startBtn, [this] {
         auto sel = selectedGroups();
+        BatchWindow::open(toplevel(m_root));
         if(sel.empty())
             app().queue->start();
         else

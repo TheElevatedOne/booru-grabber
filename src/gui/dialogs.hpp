@@ -23,4 +23,7 @@ void emptyFoldersDialog(GtkWindow* parent);
 void tagLoaderDialog(GtkWindow* parent);
 void importOldProfileDialog(GtkWindow* parent);
 
+// Label showing whether the filename format in the entry is valid
+GtkWidget* filenameValidator(GtkWidget* entryWidget);
+
 }  // namespace bg::gui

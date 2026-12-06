@@ -1,0 +1,239 @@
+#include "gui/batchwindow.hpp"
+
+#include "core/profile.hpp"
+#include "core/util.hpp"
+#include "gui/mainwindow.hpp"
+
+namespace bg::gui {
+
+namespace {
+enum { C_STATUS, C_NUM, C_BATCH, C_URL, C_SIZE, C_SPEED, C_PROGRESS, C_PROGRESS_TEXT, C_COUNT };
+std::unique_ptr<BatchWindow> g_batch;
+
+bool isSuccess(SaveResult r) {
+    return r == SaveResult::Saved || r == SaveResult::Copied || r == SaveResult::Moved || r == SaveResult::Linked || r == SaveResult::Shortcut;
+}
+}  // namespace
+
+void BatchWindow::open(GtkWindow* parent) {
+    if(!g_batch) g_batch.reset(new BatchWindow(parent));
+    // A new run after a finished one starts with an empty list
+    if(g_batch->m_finished) {
+        gtk_list_store_clear(g_batch->m_store);
+        g_batch->m_rows.clear();
+        g_batch->m_urls.clear();
+        g_batch->m_done = 0;
+        g_batch->m_finished = false;
+    }
+    gtk_widget_show_all(g_batch->m_window);
+    g_batch->updateButtons();
+}
+
+GtkWindow* BatchWindow::window() { return g_batch ? GTK_WINDOW(g_batch->m_window) : nullptr; }
+
+BatchWindow::BatchWindow(GtkWindow* parent) {
+    m_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(m_window), "Batch download");
+    gtk_window_set_transient_for(GTK_WINDOW(m_window), parent);
+    gtk_window_set_default_size(GTK_WINDOW(m_window), 900, 540);
+    GtkWidget* root = vbox(6);
+    addClass(root, "bg");
+    gtk_container_set_border_width(GTK_CONTAINER(root), 8);
+
+    m_status = label("Downloading images…");
+    gtk_box_pack_start(GTK_BOX(root), m_status, FALSE, FALSE, 0);
+    m_overall = gtk_progress_bar_new();
+    gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(m_overall), TRUE);
+    gtk_widget_set_tooltip_text(m_overall, "All images");
+    gtk_box_pack_start(GTK_BOX(root), m_overall, FALSE, FALSE, 0);
+    m_file = gtk_progress_bar_new();
+    gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(m_file), TRUE);
+    gtk_widget_set_tooltip_text(m_file, "Current file");
+    gtk_box_pack_start(GTK_BOX(root), m_file, FALSE, FALSE, 0);
+
+    m_store = gtk_list_store_new(C_COUNT, G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING);
+    m_view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(m_store));
+    g_object_unref(m_store);
+    const std::vector<std::pair<const char*, int>> columns{{"Status", C_STATUS}, {"#", C_NUM},       {"Batch", C_BATCH},      {"Url", C_URL},
+                                                           {"Filesize", C_SIZE}, {"Speed", C_SPEED}, {"Progress", C_PROGRESS}};
+    for(auto& [title, col] : columns) {
+        GtkTreeViewColumn* c;
+        if(col == C_PROGRESS) {
+            c = gtk_tree_view_column_new_with_attributes(title, gtk_cell_renderer_progress_new(), "value", C_PROGRESS, "text", C_PROGRESS_TEXT, nullptr);
+            gtk_tree_view_column_set_min_width(c, 110);
+        } else {
+            GtkCellRenderer* r = gtk_cell_renderer_text_new();
+            if(col == C_URL) g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_MIDDLE, nullptr);
+            c = gtk_tree_view_column_new_with_attributes(title, r, "text", col, nullptr);
+            gtk_tree_view_column_set_expand(c, col == C_URL);
+            gtk_tree_view_column_set_min_width(c, col == C_URL ? 200 : (col == C_SIZE || col == C_SPEED ? 100 : 40));
+        }
+        gtk_tree_view_column_set_resizable(c, TRUE);
+        gtk_tree_view_append_column(GTK_TREE_VIEW(m_view), c);
+    }
+    GtkWidget* sc = scrolled(m_view, true);
+    gtk_widget_set_vexpand(sc, TRUE);
+    gtk_box_pack_start(GTK_BOX(root), sc, TRUE, TRUE, 0);
+
+    GtkWidget* options = hbox(8);
+    m_follow = gtk_check_button_new_with_label("Follow downloaded files");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_follow), TRUE);
+    gtk_box_pack_start(GTK_BOX(options), m_follow, FALSE, FALSE, 0);
+    GtkWidget* copy = button("Copy links to clipboard", nullptr, "Copy the URLs of the files in this list");
+    onClicked(copy, [this] { copyToClipboard(join(m_urls, "\n")); });
+    gtk_box_pack_end(GTK_BOX(options), copy, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), options, FALSE, FALSE, 0);
+
+    GtkWidget* done = hbox(8);
+    gtk_box_pack_start(GTK_BOX(done), label("When the download is finished"), FALSE, FALSE, 0);
+    m_whenDone = combo({"nothing", "folder", "close"}, {"Do nothing", "Open the download folder", "Close this window"},
+                       app().profile->settings().get("Batch/end", "nothing"));
+    onChanged(m_whenDone, [this] { app().profile->settings().set("Batch/end", comboId(m_whenDone)); });
+    gtk_box_pack_start(GTK_BOX(done), m_whenDone, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(root), done, FALSE, FALSE, 0);
+
+    GtkWidget* bottom = hbox(6);
+    m_counter = label("0/0");
+    gtk_box_pack_start(GTK_BOX(bottom), m_counter, TRUE, TRUE, 0);
+    m_pause = button("Pause");
+    onClicked(m_pause, [] {
+        if(app().queue->running())
+            app().queue->pause();
+        else
+            app().queue->start();
+    });
+    m_close = button("Cancel", nullptr, "Stop the downloads and close this window");
+    onClicked(m_close, [this] {
+        if(app().queue->running()) app().queue->pause();
+        gtk_widget_hide(m_window);
+    });
+    gtk_box_pack_end(GTK_BOX(bottom), m_close, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(bottom), m_pause, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(root), bottom, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(m_window), root);
+    // Closing only hides it; the list stays until the next start
+    on<gboolean, GtkWidget*, GdkEvent*>(m_window, "delete-event", [this](GtkWidget*, GdkEvent*) {
+        gtk_widget_hide(m_window);
+        return (gboolean)TRUE;
+    });
+
+    DownloadQueue* q = app().queue;
+    m_connections.push_back({0, q->imageProgress.connect([this](const ImagePtr& img, int64_t a, int64_t b) { progress(img, a, b); })});
+    m_connections.push_back({1, q->imageSaved.connect([this](const ImagePtr& img, const SaveResults& r) { saved(img, r); })});
+    m_connections.push_back({2, q->finished.connect([this] { finished(); })});
+    m_connections.push_back({3, q->changed.connect([this] {
+                                 updateButtons();
+                                 updateCounters();
+                             })});
+    m_lastSpeedTime = g_get_monotonic_time();
+    updateCounters();
+}
+
+BatchWindow::~BatchWindow() {
+    DownloadQueue* q = app().queue;
+    for(auto& [which, id] : m_connections) {
+        switch(which) {
+            case 0: q->imageProgress.disconnect(id); break;
+            case 1: q->imageSaved.disconnect(id); break;
+            case 2: q->finished.disconnect(id); break;
+            case 3: q->changed.disconnect(id); break;
+        }
+    }
+}
+
+BatchWindow::Row& BatchWindow::row(const ImagePtr& img) {
+    auto it = m_rows.find(img.get());
+    if(it != m_rows.end()) return it->second;
+    Row r{(int)m_rows.size(), g_get_monotonic_time()};
+    int group = app().queue->currentGroup();
+    GtkTreeIter iter;
+    gtk_list_store_append(m_store, &iter);
+    gtk_list_store_set(m_store, &iter, C_STATUS, "Waiting", C_NUM, r.index + 1, C_BATCH, group >= 0 ? std::to_string(group + 1).c_str() : "-", C_URL,
+                       img->url().c_str(), C_SIZE, "", C_SPEED, "", C_PROGRESS, 0, C_PROGRESS_TEXT, "0 %", -1);
+    m_urls.push_back(img->url());
+    return m_rows.emplace(img.get(), r).first->second;
+}
+
+void BatchWindow::progress(const ImagePtr& img, int64_t received, int64_t total) {
+    Row& r = row(img);
+    m_bytes += received - r.received;
+    r.received = received;
+    r.total = total;
+    double secs = std::max(0.001, (double)(g_get_monotonic_time() - r.start) / 1e6);
+    int pct = total > 0 ? (int)(received * 100 / total) : 0;
+    GtkTreeIter iter;
+    if(gtk_tree_model_iter_nth_child(GTK_TREE_MODEL(m_store), &iter, nullptr, r.index))
+        gtk_list_store_set(m_store, &iter, C_STATUS, "Downloading", C_SIZE, total > 0 ? formatFilesize((double)total).c_str() : "", C_SPEED,
+                           (formatFilesize((double)received / secs) + "/s").c_str(), C_PROGRESS, pct, C_PROGRESS_TEXT, (std::to_string(pct) + " %").c_str(), -1);
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(m_file), total > 0 ? (double)received / (double)total : 0);
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(m_file), (std::to_string(pct) + " %").c_str());
+    // Total speed over the last second
+    gint64 now = g_get_monotonic_time();
+    if(now - m_lastSpeedTime >= 1000000) {
+        m_speed = formatFilesize((double)(m_bytes - m_lastSpeedBytes) * 1e6 / (double)(now - m_lastSpeedTime)) + "/s";
+        m_lastSpeedTime = now;
+        m_lastSpeedBytes = m_bytes;
+        updateCounters();
+    }
+}
+
+void BatchWindow::saved(const ImagePtr& img, const SaveResults& results) {
+    Row& r = row(img);
+    m_done++;
+    SaveResult res = results.empty() ? SaveResult::Error : results[0].result;
+    std::string status = isSuccess(res) ? "Saved" : saveResultName(res);
+    GtkTreeIter iter;
+    if(gtk_tree_model_iter_nth_child(GTK_TREE_MODEL(m_store), &iter, nullptr, r.index)) {
+        gtk_list_store_set(m_store, &iter, C_STATUS, status.c_str(), C_PROGRESS, 100, C_PROGRESS_TEXT, "100 %", -1);
+        if(r.total > 0) gtk_list_store_set(m_store, &iter, C_SIZE, formatFilesize((double)r.total).c_str(), -1);
+        if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_follow))) {
+            GtkTreePath* path = gtk_tree_model_get_path(GTK_TREE_MODEL(m_store), &iter);
+            gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(m_view), path, nullptr, FALSE, 0, 0);
+            gtk_tree_path_free(path);
+        }
+    }
+    updateCounters();
+}
+
+void BatchWindow::updateCounters() {
+    DownloadQueue* q = app().queue;
+    int remaining = 0;
+    bool unknown = false;
+    for(auto& g : q->groups()) {
+        if(g.status == DownloadQueue::Group::Status::Done || g.status == DownloadQueue::Group::Status::Failed) continue;
+        int total = g.query->total > 0 ? g.query->total : g.total;
+        if(total <= 0) unknown = true;
+        remaining += std::max(0, total - g.query->progressVal);
+    }
+    for(auto& u : q->uniques())
+        if(u.status == DownloadQueue::Unique::Status::Pending || u.status == DownloadQueue::Unique::Status::Running) remaining++;
+    int all = m_done + remaining;
+    double fraction = all > 0 ? (double)m_done / all : 0;
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(m_overall), fraction);
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(m_overall), (std::to_string((int)(fraction * 100)) + " %").c_str());
+    std::string text = std::to_string(m_done) + "/" + (unknown ? "?" : std::to_string(all));
+    if(q->running() && !m_speed.empty()) text += "    " + m_speed;
+    gtk_label_set_text(GTK_LABEL(m_counter), text.c_str());
+}
+
+void BatchWindow::updateButtons() {
+    bool running = app().queue->running();
+    gtk_button_set_label(GTK_BUTTON(m_pause), running ? "Pause" : "Resume");
+    gtk_button_set_label(GTK_BUTTON(m_close), running ? "Cancel" : "Close");
+    if(running) gtk_label_set_text(GTK_LABEL(m_status), "Downloading images…");
+}
+
+void BatchWindow::finished() {
+    m_finished = true;
+    gtk_label_set_text(GTK_LABEL(m_status), "Finished");
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(m_file), 0);
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(m_file), "");
+    m_speed.clear();
+    updateButtons();
+    updateCounters();
+    std::string action = comboId(m_whenDone);
+    if(action == "folder" && app().window) openUri(app().window->destinationFolder());
+    if(action == "close") gtk_widget_hide(m_window);
+}
+
+}  // namespace bg::gui

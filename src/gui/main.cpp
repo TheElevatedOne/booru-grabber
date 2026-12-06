@@ -12,6 +12,7 @@
 #include "core/profile.hpp"
 #include "core/site.hpp"
 #include "gui/mainwindow.hpp"
+#include "gui/batchwindow.hpp"
 #include "gui/style.hpp"
 #include "gui/thumbnails.hpp"
 #include "gui/searchtab.hpp"
@@ -131,7 +132,13 @@ void onStartup(GtkApplication* gtkApp) {
     if(g_opts.screenshot && g_opts.screenshotPage) {
         g_timeout_add_seconds((guint)std::max(1, g_opts.screenshotDelay / 2), [](gpointer) -> gboolean {
             std::string page = g_opts.screenshotPage;
-            if(page.rfind("settings", 0) == 0)  // "settings" or "settings:<page id>"
+            if(page == "batch") {
+                // Download the current search's first page into the profile's folder and show the batch window
+                if(SearchTab* tab = g_window->currentSearchTab()) g_window->addSearchToDownloads(tab, false);
+                BatchWindow::open(g_window->window());
+                app().queue->start();
+                g_offscreen = moveOffscreen(BatchWindow::window(), 900, 540);
+            } else if(page.rfind("settings", 0) == 0)  // "settings" or "settings:<page id>"
                 settingsDialog(g_window->window(), page.size() > 9 ? page.substr(9) : "");  // runs its own loop until the screenshot closes it
             else if(!g_window->showPage(page))
                 log("Unknown page for --screenshot-page: " + page, LogLevel::Warning);

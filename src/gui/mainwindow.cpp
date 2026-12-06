@@ -65,7 +65,7 @@ MainWindow::MainWindow(GtkApplication* gtkApp) {
     gtk_box_pack_start(GTK_BOX(root), status, FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(m_window), root);
 
-    // Fixed tabs: Favorites first; Downloads, Monitors and Log at the end
+    // Fixed tabs after the search tabs, like the Qt version: Favorites, Downloads, Monitors, Log
     m_favorites = std::make_unique<FavoritesTab>(this);
     gtk_notebook_append_page(GTK_NOTEBOOK(m_notebook), m_favorites->widget(), label("Favorites"));
     m_downloads = std::make_unique<DownloadsTab>();
@@ -74,7 +74,7 @@ MainWindow::MainWindow(GtkApplication* gtkApp) {
     gtk_notebook_append_page(GTK_NOTEBOOK(m_notebook), m_monitors->widget(), label("Monitors"));
     m_log = std::make_unique<LogTab>();
     gtk_notebook_append_page(GTK_NOTEBOOK(m_notebook), m_log->widget(), label("Log"));
-    m_fixedTabs = 3;
+    m_fixedTabs = 4;
     on<void, GtkNotebook*, GtkWidget*, guint>(m_notebook, "switch-page", [this](GtkNotebook*, GtkWidget*, guint) {
         defer([this] { updateTags(); });
     });
@@ -206,6 +206,64 @@ void MainWindow::buildSidebar() {
     gtk_stack_add_titled(GTK_STACK(stack), scrolled(m_wikiLabel), "wiki", "Wiki");
     gtk_box_pack_start(GTK_BOX(m_sidebar), switcher, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(m_sidebar), stack, TRUE, TRUE, 0);
+
+    // Destination, like the Qt version's dock: where the "Get" buttons save, Save keeps it as the default
+    Settings& s = app().profile->settings();
+    GtkWidget* dest = vbox(4);
+    addClass(dest, "bg-destination");
+    gtk_container_set_border_width(GTK_CONTAINER(dest), 6);
+    GtkWidget* title = label("Destination");
+    addClass(title, "bg-site-header");
+    gtk_box_pack_start(GTK_BOX(dest), title, FALSE, FALSE, 0);
+    GtkWidget* g = grid();
+    m_destFolder = entry(app().profile->savePath());
+    m_destName = entry(s.get("Save/filename", "%md5%.%ext%"));
+    gtk_widget_set_hexpand(m_destFolder, TRUE);
+    gtk_entry_set_width_chars(GTK_ENTRY(m_destFolder), 4);
+    gtk_entry_set_width_chars(GTK_ENTRY(m_destName), 4);
+    GtkWidget* folderRow = hbox(4);
+    gtk_box_pack_start(GTK_BOX(folderRow), m_destFolder, TRUE, TRUE, 0);
+    GtkWidget* browse = iconButton("folder-open-symbolic", "Choose a folder");
+    onClicked(browse, [this] {
+        std::string f = chooseFolder(window(), "Choose a folder", entryText(m_destFolder));
+        if(!f.empty()) gtk_entry_set_text(GTK_ENTRY(m_destFolder), f.c_str());
+    });
+    gtk_box_pack_start(GTK_BOX(folderRow), browse, FALSE, FALSE, 0);
+    gridRow(g, 0, "Folder", folderRow);
+    gridRow(g, 1, "Name", m_destName);
+    GtkWidget* valid = filenameValidator(m_destName);
+    gtk_grid_attach(GTK_GRID(g), valid, 1, 2, 1, 1);
+    gtk_box_pack_start(GTK_BOX(dest), g, FALSE, FALSE, 0);
+    GtkWidget* buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_box_set_homogeneous(GTK_BOX(buttons), TRUE);
+    GtkWidget* reset = button("Reset", nullptr, "Go back to the saved folder and filename");
+    onClicked(reset, [this] {
+        gtk_entry_set_text(GTK_ENTRY(m_destFolder), app().profile->savePath().c_str());
+        gtk_entry_set_text(GTK_ENTRY(m_destName), app().profile->settings().get("Save/filename", "%md5%.%ext%").c_str());
+    });
+    GtkWidget* save = button("Save", nullptr, "Keep this folder and filename as the defaults");
+    onClicked(save, [this] {
+        Settings& st = app().profile->settings();
+        st.set("Save/path", entryText(m_destFolder));
+        st.set("Save/filename", entryText(m_destName));
+        st.sync();
+        setStatus("Saved the destination");
+    });
+    gtk_box_pack_start(GTK_BOX(buttons), reset, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(buttons), save, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(dest), buttons, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(m_sidebar), dest, FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(m_sidebar), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL), FALSE, FALSE, 0);
+}
+
+std::string MainWindow::destinationFolder() const {
+    std::string f = m_destFolder ? trim(entryText(m_destFolder)) : "";
+    return f.empty() ? app().profile->savePath() : expandHome(f);
+}
+
+std::string MainWindow::destinationFilename() const {
+    std::string f = m_destName ? trim(entryText(m_destName)) : "";
+    return f.empty() ? app().profile->settings().get("Save/filename", "%md5%.%ext%") : f;
 }
 
 static void clearList(GtkWidget* list) {
@@ -250,7 +308,9 @@ void MainWindow::updateTags() {
         return;
     }
     TagList tags = tab->tags();
-    sortTags(tags, app().profile->settings().get("tagsorder", "type") == "count" ? "count" : "type");
+    // Most frequent first, like the Qt version's tag dock
+    sortTags(tags, "name");
+    sortTags(tags, "count");
     bool showCount = true;
     for(auto& t : tags) addTagRow(this, m_tagsList, t.text(), tagMarkup(t.text(), t.type().name(), t.count(), showCount), t.type().name());
     gtk_widget_show_all(m_tagsList);
@@ -412,8 +472,8 @@ void MainWindow::addImageToDownloads(const ImagePtr& img) {
     DownloadQueryImage q;
     q.image = img;
     q.site = img->sitePtr();
-    q.filename = app().profile->settings().get("Save/filename", "%md5%.%ext%");
-    q.path = app().profile->savePath();
+    q.filename = destinationFilename();
+    q.path = destinationFolder();
     app().queue->addUnique(q);
     setStatus("Added to the downloads: " + img->url());
 }
@@ -435,8 +495,8 @@ void MainWindow::addSearchToDownloads(SearchTab* tab, bool allPages) {
         g.total = count > 0 ? count : -1;
         g.postFiltering = tab->postFilters();
         g.getBlacklisted = s.getBool("downloadblacklist", false);
-        g.filename = s.get("Save/filename", "%md5%.%ext%");
-        g.path = app().profile->savePath();
+        g.filename = destinationFilename();
+        g.path = destinationFolder();
         app().queue->addGroup(g);
     }
     showDownloads();

@@ -414,7 +414,10 @@ int main(int argc, char** argv) {
         auto remaining = std::make_shared<size_t>(sites.size());
         auto total = std::make_shared<long long>(0);
         auto tags = std::make_shared<std::map<std::string, Tag>>();
-        if(sites.empty()) quit(1);
+        if(sites.empty()) {
+            fprintf(stderr, "No valid site given (use -s or configure default sites)\n");
+            return 1;
+        }
         for(auto& site : sites) {
             std::vector<Site*> raw;
             for(auto& s2 : sites) raw.push_back(s2.get());
@@ -460,7 +463,10 @@ int main(int argc, char** argv) {
         started = true;
         auto remaining = std::make_shared<size_t>(sites.size());
         auto all = std::make_shared<TagList>();
-        if(sites.empty()) quit(1);
+        if(sites.empty()) {
+            fprintf(stderr, "No valid site given (use -s or configure default sites)\n");
+            return 1;
+        }
         for(auto& site : sites) {
             Api* api = site->tagsApi();
             if(!api) {
