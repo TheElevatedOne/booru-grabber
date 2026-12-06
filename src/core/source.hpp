@@ -130,6 +130,7 @@ public:
 
     PageUrl galleryUrl(const std::string& id, const std::string& md5, const nlohmann::json& identity, int page, int limit,
                        const SiteInfo& site) const;
+    bool canLoadGallery() const { return api().path("gallery.url").isFunction(); }
     bool parseGalleryErrors() const { return jsConst("gallery.parseErrors").toBool(); }
     ParsedPage parseGallery(const std::string& source, int status, int first, const SiteInfo& site) const;
 

@@ -85,6 +85,7 @@ Page::Page(Profile* profile, std::shared_ptr<Site> site, const std::vector<Site*
     auto apis = m_site->loggedInApis();
     for(Api* api : apis) {
         if(!m_query.endpoint.empty() && !api->endpoint(m_query.endpoint)) continue;
+        if(m_query.gallery && !api->canLoadGallery()) continue;  // e.g. pawchive's Html: posts are opened through Json
         m_apis.push_back(std::make_unique<PageApi>(this, profile, m_site, api, m_query, page, limit, postFilter, smart, last));
         if(api->name() == "Html" && m_htmlApi < 0) m_htmlApi = (int)m_apis.size() - 1;
     }
