@@ -291,6 +291,7 @@ Settings::~Settings() {
 void Settings::reload() {
     std::lock_guard<std::recursive_mutex> l(m_mutex);
     if(!m_path.empty()) m_own.load(m_path);
+    m_base = m_own;
     m_fallbacks.clear();
     for(auto& p : m_fallbackPaths) {
         IniFile f;
@@ -303,6 +304,18 @@ bool Settings::sync() {
     std::lock_guard<std::recursive_mutex> l(m_mutex);
     if(!m_dirty || m_path.empty()) return true;
     m_dirty = false;
+    // Other instances may have written the file since: apply only this instance's changes on top of it
+    IniFile disk;
+    disk.load(m_path);
+    auto same = [](const IniValue& a, const IniValue& b) { return a.items == b.items && a.isList == b.isList && a.invalid == b.invalid; };
+    for(auto& [k, v] : m_base.values)
+        if(!m_own.values.count(k)) disk.values.erase(k);
+    for(auto& [k, v] : m_own.values) {
+        auto it = m_base.values.find(k);
+        if(it == m_base.values.end() || !same(it->second, v)) disk.values[k] = v;
+    }
+    m_own = disk;
+    m_base = disk;
     return m_own.save(m_path);
 }
 

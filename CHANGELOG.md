@@ -7,6 +7,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- Several copies of the program can run at once, each with its own window. The first one keeps the saved tabs, download list, monitors and tray icon; later ones start with a fresh tab. Settings changed in any of them are merged when saved instead of overwriting each other.
 - GTK 3 interface with the Qt version's layout: search tabs with a tags / favorites / view later / wiki sidebar,
   Favorites, Downloads, Monitors and Log tabs, image viewer, site and settings dialogs. Colours follow the
   GTK theme, corners are square and the window uses the compositor's decorations.

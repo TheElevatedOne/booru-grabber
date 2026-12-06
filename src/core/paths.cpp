@@ -4,6 +4,10 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 #endif
 
 namespace bg::paths {
@@ -129,6 +133,29 @@ StringList systemSettingsFiles() {
     for(const gchar* const* d = g_get_system_config_dirs(); d && *d; d++) add(buildPath(*d, "booru-grabber/settings.ini"));
     return out;
 }
+
+static bool g_primary = true;
+
+bool lockPrimaryInstance() {
+    std::string file = buildPath(stateDir(), "instance.lock");
+    mkpath(stateDir());
+#ifdef _WIN32
+    // Kept open without sharing until the process ends; a second CreateFile fails while it is
+    std::wstring w;
+    if(gunichar2* u = g_utf8_to_utf16(file.c_str(), -1, nullptr, nullptr, nullptr)) {
+        w = reinterpret_cast<wchar_t*>(u);
+        g_free(u);
+    }
+    HANDLE h = CreateFileW(w.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    g_primary = h != INVALID_HANDLE_VALUE;
+#else
+    int fd = open(file.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    g_primary = fd < 0 || flock(fd, LOCK_EX | LOCK_NB) == 0;  // released when the process ends
+#endif
+    return g_primary;
+}
+
+bool primaryInstance() { return g_primary; }
 
 std::string userSitesDir() { return buildPath(dataDir(), "sites"); }
 

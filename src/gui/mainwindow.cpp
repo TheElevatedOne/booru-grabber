@@ -589,6 +589,7 @@ void MainWindow::requestQuit() {
 }
 
 void MainWindow::saveSession() {
+    if(!paths::primaryInstance()) return;  // the first instance's tabs are the ones restored
     nlohmann::json tabs = nlohmann::json::array();
     int current = 0, index = 0;
     SearchTab* cur = currentSearchTab();
@@ -624,7 +625,7 @@ void MainWindow::restoreTab(const nlohmann::json& j) {
 
 void MainWindow::restoreSession() {
     Settings& s = app().profile->settings();
-    bool restore = s.get("start", "restore") == "restore";
+    bool restore = s.get("start", "restore") == "restore" && paths::primaryInstance();
     auto data = readFile(buildPath(paths::dataDir(), "tabs.json"));
     int current = 0;
     if(restore && data) {

@@ -141,11 +141,14 @@ void onStartup(GtkApplication* gtkApp) {
     a.thumbnails = g_thumbnails.get();
     updateDynamicStyle();
     g_profile->purgeTemp(24 * 3600);
-    g_queue->load();
+    if(paths::primaryInstance()) g_queue->load();
     g_window = std::make_unique<MainWindow>(gtkApp);
     a.window = g_window.get();
-    setupTray();
-    g_monitoring->start();
+    // Extra instances get their own window, tabs and download list; the first one keeps the tray and the monitors
+    if(paths::primaryInstance()) {
+        setupTray();
+        g_monitoring->start();
+    }
     if(g_opts.minimize) gtk_window_iconify(g_window->window());
     if(g_opts.screenshot) {
         g_offscreen = moveOffscreen(g_window->window(), 1280, 820);
@@ -219,7 +222,7 @@ void shutdownAll() {
     removeTray();
     g_window.reset();
     app().window = nullptr;
-    if(g_queue) g_queue->save();
+    if(g_queue && paths::primaryInstance()) g_queue->save();
     g_monitoring.reset();
     g_queue.reset();
     g_thumbnails.reset();
@@ -271,9 +274,9 @@ int main(int argc, char** argv) {
         if(n < 0) fprintf(stderr, "booru-grabber: no profile (settings.ini) in %s\n", g_opts.importProfile);
     }
 
-    // Separate profiles (and portable copies) run as separate instances
-    GApplicationFlags flags = G_APPLICATION_HANDLES_COMMAND_LINE;
-    if(g_opts.profile || paths::portable() || g_opts.screenshot) flags = (GApplicationFlags)(flags | G_APPLICATION_NON_UNIQUE);
+    // Every launch is its own process with its own window
+    paths::lockPrimaryInstance();
+    GApplicationFlags flags = (GApplicationFlags)(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE);
     GtkApplication* gtkApp = gtk_application_new(BG_APP_ID, flags);
     g_signal_connect(gtkApp, "startup", G_CALLBACK(+[](GtkApplication* a, gpointer) { onStartup(a); }), nullptr);
     g_signal_connect(gtkApp, "command-line", G_CALLBACK(onCommandLine), nullptr);

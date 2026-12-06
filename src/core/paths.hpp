@@ -37,6 +37,11 @@ std::string dataDir();
 std::string cacheDir();
 std::string stateDir();
 std::string settingsFile();
+
+// Several copies of the program can run on one profile. The first one holds a lock in stateDir() and keeps the
+// session (open tabs, download list, monitors, HTTP cache); the others start fresh and leave those alone.
+bool lockPrimaryInstance();  // takes the lock if no other instance holds it; true when this is the primary one
+bool primaryInstance();
 StringList systemSettingsFiles();
 std::string userSitesDir();  // user-installed sources and per-site data
 

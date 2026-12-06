@@ -78,6 +78,7 @@ private:
     std::string m_path;
     std::vector<std::string> m_fallbackPaths;
     IniFile m_own;
+    IniFile m_base;  // the file as last read or written; sync() writes only what changed since then
     std::vector<IniFile> m_fallbacks;
     bool m_dirty = false;
     unsigned m_syncSource = 0;

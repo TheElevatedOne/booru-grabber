@@ -400,7 +400,8 @@ Profile::Profile() {
 
     std::string sites = paths::sitesDir();
     js::setHelperFile(buildPath(sites, "helper.js"));
-    net::Session::instance().init(buildPath(dataDir(), "cookies.txt"), buildPath(paths::cacheDir(), "http"));
+    // Only one instance may use the HTTP cache directory
+    net::Session::instance().init(buildPath(dataDir(), "cookies.txt"), paths::primaryInstance() ? buildPath(paths::cacheDir(), "http") : "");
     net::Session::instance().applySettings(*m_settings);
 
     loadSources();
