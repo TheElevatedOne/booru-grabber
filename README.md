@@ -4,7 +4,7 @@
 
 <p align="center"><img src="data/icons/hicolor/128x128/apps/booru-grabber.png" alt="Booru Grabber icon" width="128"></p>
 
-A Linux program that searches imageboards and boorus (Danbooru, Gelbooru, e621, Pixiv, …) and downloads images
+A Linux and Windows program that searches imageboards and boorus (Danbooru, Gelbooru, e621, Pixiv, …) and downloads images
 with filenames built from their tags. It also downloads whole creators from Kemono-style archives (kemono, coomer,
 cum.st, pawchive): paste the creator's link as the search. Written in C++ with GTK 3.
 
@@ -58,14 +58,15 @@ Both can be installed next to the Qt version: every file and folder is named `bo
 
 ### Release files
 
-Each [release][releases] has three x86_64 builds. All of them use the system's GTK 3, libsoup 3, libxml2, SQLite
-and gdk-pixbuf, except the AppImage, which bundles them.
+Each [release][releases] has four x86_64 builds. The Linux tarballs use the system's GTK 3, libsoup 3, libxml2,
+SQLite and gdk-pixbuf; the AppImage and the Windows zip bundle them.
 
 | File | Install | Profile kept in |
 |---|---|---|
 | `booru-grabber-<version>-linux-x86_64.tar.gz` | `/usr` layout, built on Arch | `~/.config`, `~/.local/share` (see [Files](#files)) |
 | `booru-grabber-<version>-portable-x86_64.tar.gz` | Extract anywhere, run `./booru-grabber` | `profile/` next to the program |
 | `Booru_Grabber-<version>-x86_64.AppImage` | `chmod +x`, run it | `~/.config`, `~/.local/share` |
+| `booru-grabber-<version>-windows-x86_64.zip` | Extract, run `Booru Grabber\bin\booru-grabber.exe` | `%LOCALAPPDATA%\booru-grabber`, or `bin\profile` with an empty `portable` file in `bin` |
 
 ```sh
 # System-wide, from the tarball
@@ -79,6 +80,10 @@ tar -xzf booru-grabber-1.0.0-portable-x86_64.tar.gz
 ```
 
 The tarball also needs `quickjs-ng`; the portable folder bundles it.
+
+On Windows (10 or 11, x86_64) the window follows **Settings → Personalization → Colors → Choose your app mode**:
+light or dark Adwaita, switching while the program runs. `booru-grabber-cli.exe` is in the same `bin` folder.
+The Windows build is made in MSYS2 (UCRT64) by `packaging/windows/make-windows-zip.sh`.
 
 ## Building
 
@@ -261,7 +266,7 @@ are kept as `.bak`, and the old profile isn't changed. Its `grabber:` post-filte
 
 ## Differences from the Qt version 7.14
 
-- Linux only. The Windows, macOS and Android builds, the QML interface, translations and Qt themes are gone.
+- Linux and Windows. The macOS and Android builds, the QML interface, translations and Qt themes are gone.
 - No usage statistics, updater or source registries; sources ship with the program.
 - Removed: MySQL/PostgreSQL commands (SQLite stays), the "shut down after downloads" options, and the Gfycat,
   Hentai Cosplays, Slushe, Tumblr and Twitter sources, which were disabled upstream.

@@ -25,6 +25,10 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
   lists its files; each file of a post is downloaded. Sources can opt into handling pasted links (`search.urls`).
 - Sankaku source for Sankaku Channel and Idol Complex through their current JSON API, with cursor paging,
   OAuth2 login (per-site `login/tokenUrl`) and signed original file URLs.
+- Windows build (`booru-grabber-<version>-windows-x86_64.zip`, made in MSYS2 UCRT64): GTK runtime, HTTPS, image
+  loaders and GStreamer bundled; light or dark following Windows' app mode; Windows file name rules (`<>:"|?*`,
+  `CON`, trailing dots); profile in `%LOCALAPPDATA%\booru-grabber` or next to the program with a `portable` file.
+- New icon: a stack of pictures with a download badge.
 - Closer to the Qt version's main window: search tabs come before Favorites / Downloads / Monitors / Log, each site's
   results start with "<site> - Page 1 of 10,437 (20 of 208,730)" or "No result", the tag list is sorted by
   frequency, a **Destination** panel (folder, filename, Reset / Save) sits under it, and the bottom bar has
@@ -117,7 +121,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Removed
 
-- Windows, macOS and Android builds, the QML interface, the crash reporter, translations and Qt themes.
+- macOS and Android builds, the QML interface, the crash reporter, translations and Qt themes.
 - Usage statistics (Google Analytics), the program updater and source registries (sources ship with the program).
 - MySQL/PostgreSQL commands (SQLite databases remain), OAuth 1 (no source used it), Windows file properties,
   and the "shut down / open CD tray after downloads" options.
