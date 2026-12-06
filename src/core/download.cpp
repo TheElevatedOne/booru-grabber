@@ -277,6 +277,24 @@ void ImageDownloader::onResponse(const net::Response& r) {
             loadImage(true);
             return;
         }
+        // Dropped connections, timeouts and server errors are usually temporary: try again a few times, waiting longer each time
+        bool transient = r.code == net::Error::Timeout || r.code == net::Error::Connection ||
+                         (r.code == net::Error::Http && (r.status == 408 || r.status >= 500));
+        int maxRetries = (int)m_profile->settings().getInt("Save/networkRetries", 3);
+        if(transient && m_retries < maxRetries) {
+            m_retries++;
+            guint delay = 5u * (guint)m_retries;
+            log("Network error for the image `" + m_url + "`: " + r.error + ". New try in " + std::to_string(delay) + " s (" +
+                    std::to_string(m_retries) + "/" + std::to_string(maxRetries) + ").",
+                LogLevel::Warning);
+            auto* weak = new std::weak_ptr<ImageDownloader>(weak_from_this());
+            g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, delay, [](gpointer p) -> gboolean {
+                if(auto self = static_cast<std::weak_ptr<ImageDownloader>*>(p)->lock())
+                    if(self->m_running) self->loadImage();
+                return G_SOURCE_REMOVE;
+            }, weak, [](gpointer p) { delete static_cast<std::weak_ptr<ImageDownloader>*>(p); });
+            return;
+        }
         log("Network error for the image `" + m_url + "`: " + r.error, LogLevel::Error);
         finish(makeResult(m_paths, SaveResult::NetworkError));
         return;
