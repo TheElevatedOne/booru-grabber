@@ -81,6 +81,8 @@ interface IImage {
     source?: string;
     position?: number;
     gallery_count?: number;
+    /** Files of a gallery, when the listing already has them (opening it then needs no request). */
+    gallery_images?: IImage[];
     page_url?: string;
     rating?: string;
     tags?: string[] | ITag[];
@@ -884,6 +886,8 @@ interface IApi {
          * Without it, a search that is a single URL is loaded as-is.
          */
         urls?: boolean;
+        /** The listing gives the files of its galleries as "gallery_images", so batch downloads use this source first. */
+        files?: boolean;
 
         url: (query: ISearchQuery, opts: IUrlOptions, previous: IPreviousSearch | undefined) => IRequest | IError | string;
         /**

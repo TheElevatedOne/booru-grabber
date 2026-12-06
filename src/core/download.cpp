@@ -487,7 +487,9 @@ bool DownloadQueryImage::fromJson(const nlohmann::json& j, Profile* profile) {
 
 // ---- PackLoader ---------------------------------------------------------------------
 
-PackLoader::PackLoader(Profile* profile, DownloadQueryGroup query, int packSize) : m_profile(profile), m_query(std::move(query)), m_packSize(packSize) {}
+PackLoader::PackLoader(Profile* profile, DownloadQueryGroup query, int packSize) : m_profile(profile), m_query(std::move(query)), m_packSize(packSize) {
+    m_query.query.download = true;
+}
 
 static std::string imageKey(const ImagePtr& img) {
     // Files of one post share its ID (Kemono-style archives): keep them apart by their file
@@ -522,20 +524,20 @@ bool PackLoader::hasNext() const {
 }
 
 int PackLoader::nextPackSize() const {
-    if(m_query.total < 0) return m_packSize;
-    return m_packSize < 0 ? m_query.total - m_total : std::min(m_packSize, m_query.total - m_total);
+    if(m_query.total < 0) return packSize();
+    return packSize() < 0 ? m_query.total - m_total : std::min(packSize(), m_query.total - m_total);
 }
 
 void PackLoader::next(std::function<void(std::vector<ImagePtr>)> done) {
     m_done = std::move(done);
     m_results.clear();
     m_pageCount = 0;
-    m_maxPages = m_packSize < 0 ? INT32_MAX : std::max(1, (int)std::ceil((double)m_packSize / std::max(1, m_query.perpage)));
+    m_maxPages = packSize() < 0 ? INT32_MAX : std::max(1, (int)std::ceil((double)packSize() / std::max(1, m_query.perpage)));
     m_aborted = false;
     if(!m_overflow.empty()) {
         int already = m_total;
         size_t taken = 0;
-        while(taken < m_overflow.size() && ((int)m_results.size() < m_packSize || m_packSize < 0) &&
+        while(taken < m_overflow.size() && ((int)m_results.size() < packSize() || packSize() < 0) &&
               (already + (int)m_results.size() != m_query.total || (m_overflowGallery && m_query.galleriesCountAsOne))) {
             m_results.push_back(m_overflow[taken++]);
         }
@@ -548,13 +550,14 @@ void PackLoader::next(std::function<void(std::vector<ImagePtr>)> done) {
 
 void PackLoader::finishPack() {
     m_current.reset();
+    m_firstPack = false;
     auto done = std::move(m_done);
     m_done = nullptr;
     if(done) done(std::move(m_results));
 }
 
 void PackLoader::loadNextPage() {
-    if(m_aborted || !hasNext() || m_pageCount >= m_maxPages || ((int)m_results.size() >= m_packSize && m_packSize >= 0) ||
+    if(m_aborted || !hasNext() || m_pageCount >= m_maxPages || ((int)m_results.size() >= packSize() && packSize() >= 0) ||
        (m_pendingPages.empty() && m_pendingGalleries.empty())) {
         finishPack();
         return;
@@ -585,7 +588,7 @@ void PackLoader::loadNextPage() {
                     std::make_shared<Page>(self->m_profile, self->m_query.site, sites, q, 1, self->m_query.perpage, self->m_query.postFiltering));
                 continue;
             }
-            if((int)self->m_results.size() >= self->m_packSize && self->m_packSize >= 0) {
+            if((int)self->m_results.size() >= self->packSize() && self->packSize() >= 0) {
                 self->m_overflow.push_back(img);
                 self->m_overflowGallery = gallery;
                 self->m_overflowHasNext = p->hasNext();

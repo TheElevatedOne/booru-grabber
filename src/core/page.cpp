@@ -83,6 +83,8 @@ Page::Page(Profile* profile, std::shared_ptr<Site> site, const std::vector<Site*
 
     PostFilter postFilter(postFilters, &profile->settings());
     auto apis = m_site->loggedInApis();
+    if(m_query.download)
+        std::stable_partition(apis.begin(), apis.end(), [](Api* a) { return a->searchGivesFiles(); });
     for(Api* api : apis) {
         if(!m_query.endpoint.empty() && !api->endpoint(m_query.endpoint)) continue;
         if(m_query.gallery && !api->canLoadGallery()) continue;  // e.g. pawchive's Html: posts are opened through Json
@@ -359,6 +361,24 @@ void PageApi::load(std::function<void(bool)> done, bool rateLimit) {
     m_pageImageCount = m_filteredImageCount = 0;
     m_imagesCount = m_maxImagesCount = m_pagesCount = -1;
     m_imagesCountSafe = m_pagesCountSafe = false;
+    // Galleries whose files came with the listing open without a request
+    if(m_query.gallery && m_query.endpoint.empty() && m_page == 1 && m_query.gallery->galleryImages().is_array() &&
+       !m_query.gallery->galleryImages().empty()) {
+        std::weak_ptr<Page> weak = m_parent->weak_from_this();
+        auto* data = new std::pair<std::weak_ptr<Page>, PageApi*>(weak, this);
+        g_idle_add_full(G_PRIORITY_DEFAULT, [](gpointer p) -> gboolean {
+            auto* d = static_cast<std::pair<std::weak_ptr<Page>, PageApi*>*>(p);
+            if(auto page = d->first.lock()) {
+                PageApi* self = d->second;
+                if(self->m_loading) {
+                    ParsedPage parsed = self->m_api->parseEmbeddedGallery(self->m_query.gallery->galleryImages(), self->m_site->info());
+                    self->applyParsed(parsed, true, self->m_url);
+                }
+            }
+            return G_SOURCE_REMOVE;
+        }, data, [](gpointer p) { delete static_cast<std::pair<std::weak_ptr<Page>, PageApi*>*>(p); });
+        return;
+    }
     log("[" + m_site->url() + "][" + m_api->name() + "] Loading page `" + m_url + "`", LogLevel::Info);
     QueryType type = rateLimit ? QueryType::Retry : QueryType::List;
     Page* parent = m_parent;
@@ -420,6 +440,10 @@ void PageApi::parse(const net::Response& r) {
     SiteInfo info = m_site->info();
     ParsedPage page = endpoint ? endpoint->parse(r.body, r.status, offset, info)
                                : (isGallery ? m_api->parseGallery(r.body, r.status, offset, info) : m_api->parsePage(r.body, r.status, offset, info, r.url.empty() ? m_url : r.url));
+    applyParsed(page, isGallery, r.url);
+}
+
+void PageApi::applyParsed(ParsedPage& page, bool isGallery, const std::string& url) {
     if(!page.error.empty()) {
         m_errors.push_back(page.error);
         log("[" + m_site->url() + "][" + m_api->name() + "] " + page.error, LogLevel::Warning);
@@ -508,7 +532,7 @@ void PageApi::parse(const net::Response& r) {
     // Sources with a fixed page size (forcedLimit) always show the whole page: page N is their page N
     if(m_smart && m_api->forcedLimit() <= 0 && (int)m_images.size() > m_limit) m_images.resize((size_t)m_limit);
 
-    log("[" + m_site->url() + "][" + m_api->name() + "] Parsed page `" + r.url + "`: " + std::to_string(m_images.size()) + " images (" +
+    log("[" + m_site->url() + "][" + m_api->name() + "] Parsed page `" + url + "`: " + std::to_string(m_images.size()) + " images (" +
             std::to_string(m_pageImageCount) + "), " + std::to_string(m_tags.size()) + " tags, " + std::to_string(imagesCount(true)) +
             " total, " + std::to_string(pagesCount(true)) + " pages",
         LogLevel::Info);

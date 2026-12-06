@@ -165,9 +165,9 @@ void onStartup(GtkApplication* gtkApp) {
     if(g_opts.screenshot && g_opts.screenshotPage) {
         g_timeout_add_seconds((guint)std::max(1, g_opts.screenshotDelay / 2), [](gpointer) -> gboolean {
             std::string page = g_opts.screenshotPage;
-            if(page == "batch") {
+            if(page == "batch" || page == "batch-all") {
                 // Download the current search's first page into the profile's folder and show the batch window
-                if(SearchTab* tab = g_window->currentSearchTab()) g_window->addSearchToDownloads(tab, false);
+                if(SearchTab* tab = g_window->currentSearchTab()) g_window->addSearchToDownloads(tab, page == "batch-all");
                 BatchWindow::open(g_window->window());
                 app().queue->start();
                 g_offscreen = moveOffscreen(BatchWindow::window(), 900, 540);

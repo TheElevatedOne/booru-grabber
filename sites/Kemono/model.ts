@@ -90,23 +90,29 @@ function parsePost(post: any, attachments?: any[]): IImage {
     if (files.length > 1) {
         img.type = "gallery";
         img.gallery_count = files.length;
+        // The listing already has every file: downloads open the post without another request
+        (img as any).gallery_images = expandFiles(img, files);
     }
     return img;
 }
 
-// One result per file, for a single post
-function expandPost(post: any, attachments?: any[]): IImage[] {
-    const base = parsePost(post, attachments);
-    return postFiles(post, attachments).map((f: any, i: number) => {
+function expandFiles(base: IImage, files: any[]): IImage[] {
+    return files.map((f: any, i: number) => {
         return {
             ...base,
             type: "image",
             gallery_count: undefined,
+            gallery_images: undefined,
             name: (base.name || "") + (i > 0 ? " " + (i + 1) : ""),
             file_url: fileUrlOf(f),
             preview_url: thumbnailOf(f),
         } as any;
     });
+}
+
+// One result per file, for a single post
+function expandPost(post: any, attachments?: any[]): IImage[] {
+    return expandFiles(parsePost(post, attachments), postFiles(post, attachments));
 }
 
 // The single-post endpoint answers {post, attachments} (kemono, coomer), the post itself (pawchive)
@@ -166,6 +172,7 @@ export const source: ISource = {
             search: {
                 parseErrors: true,
                 urls: true,
+                files: true,
                 url: (query: ISearchQuery, opts: IUrlOptions): IRequest => {
                     const offset = (query.page - 1) * 50;
                     const creator = parseCreator(query.search);
@@ -195,7 +202,7 @@ export const source: ISource = {
                     }
                     // Creator posts (array) or a text search ({count, posts})
                     const posts: any[] = Array.isArray(data) ? data : (data["posts"] || data["results"] || []);
-                    const images = posts.map((p: any) => parsePost(p));
+                    const images = posts.filter((p: any) => postFiles(p).length > 0).map((p: any) => parsePost(p))  // posts not archived yet have no files;
                     const count = Array.isArray(data) ? undefined : (data["count"] ?? data["true_count"]);
                     return {
                         images,

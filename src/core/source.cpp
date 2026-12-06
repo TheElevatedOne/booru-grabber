@@ -227,7 +227,9 @@ std::optional<RawImage> Api::makeImage(const Value& raw, const SiteInfo& site, i
     for(auto& key : raw.keys()) {
         Value val = raw.prop(key);
         if(val.isNullish()) continue;
-        if(key == "identity") {
+        if(key == "gallery_images") {
+            img.galleryImages = val.toJson();
+        } else if(key == "identity") {
             img.identity = val.toJson();
             if(!img.identity.is_object()) img.identity = nlohmann::json::object();
         } else if(key == "tags_obj" || (key == "tags" && val.isArray())) {
@@ -328,6 +330,12 @@ ParsedPage Api::parsePage(const std::string& source, int status, int first, cons
     js::Context& ctx = js::sourceContext();
     Value r = api().path("search.parse").call({ctx.newString(source), ctx.newInt(status), ctx.newString(url)});
     return parseResults(r, first, site);
+}
+
+ParsedPage Api::parseEmbeddedGallery(const nlohmann::json& images, const SiteInfo& site) const {
+    js::Context& ctx = js::sourceContext();
+    nlohmann::json r = {{"images", images}, {"imageCount", images.size()}, {"pageCount", 1}};
+    return parseResults(ctx.fromJson(r), 0, site);
 }
 
 PageUrl Api::galleryUrl(const std::string& id, const std::string& md5, const nlohmann::json& identity, int page, int limit,

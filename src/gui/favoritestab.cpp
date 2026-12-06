@@ -53,7 +53,7 @@ FavoritesTab::FavoritesTab(MainWindow* window) : m_window(window) {
                 g.perpage = (int)p->settings().getInt("limit", 20);
                 g.total = -1;
                 g.postFiltering = fav.postFiltering;
-                g.filename = p->settings().get("Save/filename_favorites", p->settings().get("Save/filename"));
+                g.filename = p->settings().get("Save/filename_favorites", p->settings().get("Save/filename", "%md5%.%ext%"));
                 g.path = expandHome(p->settings().get("Save/path_favorites", p->savePath()));
                 if(g.path.empty() || g.path == "/") g.path = p->savePath();
                 app().queue->addGroup(g);

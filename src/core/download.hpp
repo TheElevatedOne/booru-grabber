@@ -110,6 +110,9 @@ private:
     Profile* m_profile;
     DownloadQueryGroup m_query;
     int m_packSize;
+    bool m_firstPack = true;
+    // The first pack is small so downloads start after the first page or two instead of after the whole pack is listed
+    int packSize() const { return m_firstPack ? (m_packSize < 0 ? 100 : std::min(m_packSize, 100)) : m_packSize; }
     int m_total = 0;
     std::deque<PagePtr> m_pendingPages, m_pendingGalleries;
     std::vector<ImagePtr> m_overflow;

@@ -57,6 +57,7 @@ struct RawImage {
     std::map<std::string, Var> data;  // extra tokens
     TagList tags;
     std::vector<RawMedia> medias;
+    nlohmann::json galleryImages;  // files of a gallery given with it ("gallery_images"), so opening it needs no request
 };
 
 struct ParsedPage {
@@ -125,6 +126,8 @@ public:
     bool parsePageErrors() const { return jsConst("search.parseErrors").toBool(); }
     // The search URL builder understands pasted site URLs (creator pages...), instead of loading them as-is
     bool searchHandlesUrls() const { return jsConst("search.urls").toBool(); }
+    // The listing gives the files of its galleries (gallery_images): downloads need no request per gallery
+    bool searchGivesFiles() const { return jsConst("search.files").toBool(); }
     // url: the loaded page, passed to the source as parse()'s third argument (cursor paging)
     ParsedPage parsePage(const std::string& source, int status, int first, const SiteInfo& site, const std::string& url = "") const;
 
@@ -133,6 +136,7 @@ public:
     bool canLoadGallery() const { return api().path("gallery.url").isFunction(); }
     bool parseGalleryErrors() const { return jsConst("gallery.parseErrors").toBool(); }
     ParsedPage parseGallery(const std::string& source, int status, int first, const SiteInfo& site) const;
+    ParsedPage parseEmbeddedGallery(const nlohmann::json& images, const SiteInfo& site) const;
 
     bool mustLoadTagTypes() const;
     bool canLoadTagTypes() const;

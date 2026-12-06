@@ -209,6 +209,7 @@ Image::Image(std::shared_ptr<Site> site, const RawImage& raw, Profile* profile, 
     StringMap d = raw.d;
     m_data = raw.data;
     m_identity = raw.identity;
+    m_galleryImages = raw.galleryImages;
     TagList tags = raw.tags;
     applyTransforms(d, m_data, tags);
     auto get = [&](const std::string& k) {
@@ -413,6 +414,7 @@ nlohmann::json Image::write() const {
     if(!data.empty()) j["data"] = data;
     if(!m_identity.empty()) j["identity"] = m_identity;
     if(m_isGallery) j["type"] = "gallery";
+    if(m_galleryImages.is_array()) j["gallery_images"] = m_galleryImages;
     return j;
 }
 
@@ -445,6 +447,7 @@ bool Image::read(const nlohmann::json& j) {
     m_md5 = j.value("md5", "");
     m_pageUrl = j.value("page_url", "");
     m_isGallery = j.value("type", "") == "gallery";
+    if(j.contains("gallery_images") && j["gallery_images"].is_array()) m_galleryImages = j["gallery_images"];
     if(j.contains("data") && j["data"].is_object())
         for(auto it = j["data"].begin(); it != j["data"].end(); ++it) m_data[it.key()] = Var::fromJson(it.value());
     if(j.contains("identity") && j["identity"].is_object()) m_identity = j["identity"];

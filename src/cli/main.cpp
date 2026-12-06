@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
 
     SearchQuery query;
     query.tags = o.tags ? split(o.tags, ' ', true) : StringList();
-    std::string filename = o.filename ? o.filename : s.get("Save/filename");
+    std::string filename = o.filename ? o.filename : s.get("Save/filename", "%md5%.%ext%");
     std::string location = o.location ? expandHome(o.location) : profile.savePath();
     std::string tagsFormat = o.tagsFormat ? o.tagsFormat : "%tag\\t%count\\t%type";
 

@@ -21,6 +21,7 @@ struct SearchQuery {
     std::string endpoint;
     nlohmann::json input = nlohmann::json::object();
     std::map<std::string, std::string> urls;  // API name -> URL (restored searches)
+    bool download = false;  // batch download: sources whose listing includes the files (search.files) go first
 
     std::string toString() const;
     nlohmann::json toJson() const;
@@ -115,6 +116,7 @@ public:
 private:
     void updateUrls();
     void parse(const net::Response& r);
+    void applyParsed(ParsedPage& page, bool isGallery, const std::string& url);
     void finish(bool ok);
     void setImageCount(int count, bool sure);
     void setPageCount(int count, bool sure);

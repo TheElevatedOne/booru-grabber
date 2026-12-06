@@ -143,7 +143,7 @@ void MonitoringCenter::check(const Job& job) {
             if(m->download && st->newImages > 0) {
                 Settings& s = m_profile->settings();
                 std::string path = m->pathOverride.empty() ? m_profile->savePath() : expandHome(m->pathOverride);
-                std::string filename = m->filenameOverride.empty() ? s.get("Save/filename") : m->filenameOverride;
+                std::string filename = m->filenameOverride.empty() ? s.get("Save/filename", "%md5%.%ext%") : m->filenameOverride;
                 for(auto& img : st->found) {
                     DownloadQueryImage q;
                     q.image = img;
