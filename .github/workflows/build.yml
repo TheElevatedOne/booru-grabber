@@ -1,5 +1,6 @@
 # Builds booru-grabber on Arch Linux, runs the unit tests and packages the /usr release tarball and the
-# portable directory. The AppImage is built on Ubuntu 24.04 so it runs on older distributions.
+# portable directory. The AppImage is built on Ubuntu 24.04 so it runs on older distributions, and the
+# Windows zip in MSYS2 (UCRT64).
 # Pushing a tag such as 1.0.0 also publishes a GitHub release with these files; the booru-grabber-bin
 # AUR package downloads the tarball. The release notes are the tag's section in CHANGELOG.md.
 name: Build
@@ -97,9 +98,55 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  windows:
+    name: Windows (MSYS2 UCRT64 x86_64)
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git zip
+          pacboy: >-
+            toolchain:p cmake:p ninja:p pkgconf:p gtk3:p libsoup3:p glib-networking:p libxml2:p sqlite3:p
+            nlohmann-json:p gdk-pixbuf2:p librsvg:p libwebp:p webp-pixbuf-loader:p libavif:p adwaita-icon-theme:p
+            hicolor-icon-theme:p gstreamer:p gst-plugins-base:p gst-plugins-good:p gst-plugins-bad:p gst-libav:p
+            catch:p nodejs:p
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: TypeScript
+        run: npm install -g typescript@5.9.3
+
+      - name: Build and package
+        run: |
+          version=$(sed -n 's/^project(booru-grabber VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          packaging/windows/make-windows-zip.sh "$version"
+
+      - name: Test
+        run: |
+          export PATH="$PWD/build-windows/bin:$PATH"
+          ./build-windows/bin/booru-grabber-cli.exe --version
+          ./build-windows/bin/booru-grabber-cli.exe --profile "$(cygpath -m "$RUNNER_TEMP")/profile" --list-sites
+          ctest --test-dir build-windows --output-on-failure
+          # The packaged CLI runs on its own DLLs, finds its sources and reaches a site over HTTPS
+          "dist/stage/Booru Grabber/bin/booru-grabber-cli.exe" --profile "$(cygpath -m "$RUNNER_TEMP")/p2" -t cat_ears -s safebooru.org -rc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: booru-grabber-windows-x86_64
+          path: dist/*.zip
+          if-no-files-found: error
+
   release:
     name: Publish release
-    needs: [build, appimage]
+    needs: [build, appimage, windows]
     # A failed AppImage build does not hold back the tarballs
     if: github.ref_type == 'tag' && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-24.04

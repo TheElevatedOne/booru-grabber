@@ -1,6 +1,8 @@
 // booru-grabber: GTK 3 interface.
 #include <gtk/gtk.h>
-#include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include <cstdio>
 
@@ -95,7 +97,35 @@ void writeScreenshot(GtkWidget* off, const std::string& file) {
     g_object_unref(pb);
 }
 
+#ifdef _WIN32
+// Light or dark like Windows' "Choose your app mode" (HKCU\...\Themes\Personalize\AppsUseLightTheme)
+static bool windowsAppsUseDark() {
+    DWORD value = 1, size = sizeof value;
+    if(RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+                    RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)
+        return false;
+    return value == 0;
+}
+
+static void followWindowsTheme() {
+    static int current = -1;
+    int dark = windowsAppsUseDark() ? 1 : 0;
+    if(dark == current) return;
+    current = dark;
+    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", (gboolean)dark, nullptr);
+}
+#endif
+
 void onStartup(GtkApplication* gtkApp) {
+#ifdef _WIN32
+    // Adwaita in Windows' app mode, checked again every 2 s so switching the mode applies right away
+    g_object_set(gtk_settings_get_default(), "gtk-theme-name", "Adwaita", "gtk-font-name", "Segoe UI 9", nullptr);
+    followWindowsTheme();
+    g_timeout_add_seconds(2, [](gpointer) -> gboolean {
+        followWindowsTheme();
+        return G_SOURCE_CONTINUE;
+    }, nullptr);
+#endif
     installStyle();
     gtk_window_set_default_icon_name("booru-grabber");
     g_profile = std::make_unique<Profile>();

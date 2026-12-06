@@ -19,6 +19,12 @@ add_executable(booru-grabber
   settingsdialog.cpp
   dialogs.cpp
   tray.cpp)
+if(WIN32)
+  # No console window, and the icon of the .exe
+  configure_file(${CMAKE_SOURCE_DIR}/packaging/windows/booru-grabber.rc.in ${CMAKE_CURRENT_BINARY_DIR}/booru-grabber.rc @ONLY)
+  target_sources(booru-grabber PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/booru-grabber.rc)
+  set_target_properties(booru-grabber PROPERTIES WIN32_EXECUTABLE ON)
+endif()
 target_compile_options(booru-grabber PRIVATE -Wall -Wextra)
 target_link_libraries(booru-grabber PRIVATE booru-grabber-core PkgConfig::GTK3)
 add_dependencies(booru-grabber sites)

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Booru Grabber: a stack of image cards (a booru's results) with a download badge. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ab8f5"/>
+      <stop offset="1" stop-color="#bfe6ff"/>
+    </linearGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7c6fe0"/>
+      <stop offset="1" stop-color="#5b4fc4"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4fc28a"/>
+      <stop offset="1" stop-color="#2e9a68"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9ecf2"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#e8416f"/>
+    </linearGradient>
+    <clipPath id="photo">
+      <rect x="22" y="30" width="72" height="56"/>
+    </clipPath>
+  </defs>
+  <!-- cards behind -->
+  <g transform="rotate(-12 58 62)">
+    <rect x="18" y="22" width="80" height="72" rx="3" fill="#8f97a8"/>
+    <rect x="22" y="26" width="72" height="56" fill="#b9c0cf"/>
+  </g>
+  <g transform="rotate(-5 58 62)">
+    <rect x="18" y="22" width="80" height="72" rx="3" fill="#c9ced9"/>
+    <rect x="22" y="26" width="72" height="56" fill="#dde2ea"/>
+  </g>
+  <!-- front card with a picture -->
+  <rect x="17" y="25" width="82" height="76" rx="3" fill="#000000" opacity="0.18"/>
+  <rect x="18" y="26" width="80" height="72" rx="3" fill="url(#card)"/>
+  <g clip-path="url(#photo)">
+    <rect x="22" y="30" width="72" height="56" fill="url(#sky)"/>
+    <circle cx="76" cy="44" r="7" fill="#ffe27a"/>
+    <path d="M22 72 L42 50 L56 64 L66 56 L94 80 V86 H22 Z" fill="url(#hillBack)"/>
+    <path d="M22 78 Q44 66 62 74 T94 72 V86 H22 Z" fill="url(#hillFront)"/>
+  </g>
+  <!-- download badge -->
+  <circle cx="96" cy="96" r="25" fill="#000000" opacity="0.2"/>
+  <circle cx="96" cy="94" r="24" fill="url(#badge)"/>
+  <circle cx="96" cy="94" r="24" fill="none" stroke="#ffffff" stroke-width="3"/>
+  <path d="M91 79 H101 V93 H109 L96 107 L83 93 H91 Z" fill="#ffffff"/>
+</svg>

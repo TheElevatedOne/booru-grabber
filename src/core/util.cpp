@@ -5,6 +5,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utime.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -604,7 +607,7 @@ bool setFileMTime(const std::string& path, int64_t secs) {
     struct utimbuf tb;
     tb.modtime = (time_t)secs;
     tb.actime = time(nullptr);
-    return utime(path.c_str(), &tb) == 0;
+    return g_utime(path.c_str(), &tb) == 0;
 }
 
 std::optional<std::string> readFile(const std::string& path) {
@@ -701,9 +704,25 @@ std::string headerExtensionFromData(const std::string& d) {
 }
 
 bool createLink(const std::string& from, const std::string& to, const std::string& type) {
+#ifdef _WIN32
+    // Symbolic links need Developer Mode or administrator rights on Windows; hard links don't
+    gunichar2* wfrom = g_utf8_to_utf16(from.c_str(), -1, nullptr, nullptr, nullptr);
+    gunichar2* wto = g_utf8_to_utf16(to.c_str(), -1, nullptr, nullptr, nullptr);
+    bool ok = false;
+    if(wfrom && wto) {
+        if(type == "link" || type == "symlink")
+            ok = CreateSymbolicLinkW((LPCWSTR)wto, (LPCWSTR)wfrom, 0x2 /* SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE */) != 0;
+        else if(type == "hardlink")
+            ok = CreateHardLinkW((LPCWSTR)wto, (LPCWSTR)wfrom, nullptr) != 0;
+    }
+    g_free(wfrom);
+    g_free(wto);
+    return ok;
+#else
     if(type == "link" || type == "symlink") return symlink(from.c_str(), to.c_str()) == 0;
     if(type == "hardlink") return link(from.c_str(), to.c_str()) == 0;
     return false;
+#endif
 }
 
 std::string tempDir() {
@@ -905,7 +924,7 @@ std::string getExtension(const std::string& url) {
 }
 
 std::string setExtension(const std::string& path, const std::string& ext) {
-    size_t slash = path.rfind('/');
+    size_t slash = path.find_last_of(G_DIR_SEPARATOR == '/' ? "/" : "/\\");
     size_t start = slash == std::string::npos ? 0 : slash + 1;
     size_t dot = path.rfind('.');
     if(dot == std::string::npos || dot < start) return path;
@@ -941,7 +960,7 @@ int64_t nowMs() { return g_get_real_time() / 1000; }
 
 void openUri(const std::string& uri) {
     std::string u = uri;
-    if(!u.empty() && u[0] == '/') {
+    if(!u.empty() && g_path_is_absolute(u.c_str())) {
         gchar* fu = g_filename_to_uri(u.c_str(), nullptr, nullptr);
         if(fu) {
             u = fu;

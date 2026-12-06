@@ -884,8 +884,36 @@ std::vector<ConditionalFilename> getConditionalFilenames(const Settings* setting
     return out;
 }
 
-// Linux rules: each path component at most 255 bytes, the file name capped to maxLength bytes.
+#ifdef _WIN32
+// Windows rules for the generated part: no <>:"|?* characters, no CON/NUL/COM1… names, no trailing dots or spaces
+static std::string fixWindowsComponents(const std::string& fn) {
+    static const StringList reserved{"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+                                     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
+    StringList parts = split(fn, '/');
+    for(size_t i = 0; i < parts.size(); i++) {
+        std::string& part = parts[i];
+        std::string out;
+        for(char c : part) {
+            if(c == '"' || c == '?') continue;
+            out += (c == '<' || c == '>' || c == ':' || c == '|' || c == '*' || (unsigned char)c < 32) ? '_' : c;
+        }
+        part = trim(out);
+        bool last = i + 1 == parts.size();
+        while(!last && !part.empty() && (part.back() == '.' || part.back() == ' ')) part.pop_back();
+        std::string stem = toUpper(last ? completeBaseName(part) : part);
+        if(contains(reserved, stem)) part = last ? stem + "!" + part.substr(stem.size()) : part + "!";
+    }
+    return join(parts, "/");
+}
+#endif
+
+// Each path component at most 255 bytes, the file name capped to maxLength bytes.
 std::string fixFilename(std::string fn, std::string path, int maxLength) {
+#ifdef _WIN32
+    std::replace(fn.begin(), fn.end(), '\\', '/');
+    std::replace(path.begin(), path.end(), '\\', '/');
+    fn = fixWindowsComponents(fn);
+#endif
     if(!path.empty() && !endsWith(path, "/") && !fn.empty()) path += "/";
     maxLength = maxLength <= 0 ? 255 : maxLength;
     std::string filename = path + fn;

@@ -2,6 +2,10 @@
 
 #include "config.hpp"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace bg::paths {
 
 namespace {
@@ -28,7 +32,13 @@ std::string xdgDir(const char* (*fn)(), const char* stateFallback) {
 
 void init(const std::string& profileOverride, bool forcePortable) {
     State& s = st();
+#ifdef _WIN32
+    wchar_t buf[32768];
+    DWORD n = GetModuleFileNameW(nullptr, buf, 32768);
+    gchar* exe = n > 0 ? g_utf16_to_utf8((const gunichar2*)buf, (glong)n, nullptr, nullptr, nullptr) : nullptr;
+#else
     gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+#endif
     s.exe = exe ? exe : "";
     g_free(exe);
     s.appDir = s.exe.empty() ? g_get_current_dir() : dirName(s.exe);

@@ -4,6 +4,9 @@ project(booru-grabber VERSION 1.0.0
     HOMEPAGE_URL "https://github.com/TheElevatedOne/booru-grabber"
     LANGUAGES C CXX)
 
+if(WIN32)
+  enable_language(RC)
+endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -62,7 +65,13 @@ endif()
 set(BG_FULL_DATADIR "${CMAKE_INSTALL_PREFIX}/${BG_DATADIR}")
 
 # ---- dependencies ------------------------------------------------------------
-pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0>=2.74 gio-2.0 gio-unix-2.0)
+if(WIN32)
+  pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0>=2.74 gio-2.0)
+  # windows.h without min/max macros and the rarely used headers
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+else()
+  pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0>=2.74 gio-2.0 gio-unix-2.0)
+endif()
 pkg_check_modules(SOUP REQUIRED IMPORTED_TARGET libsoup-3.0>=3.0)
 pkg_check_modules(LIBXML REQUIRED IMPORTED_TARGET libxml-2.0)
 pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
@@ -125,7 +134,12 @@ target_compile_options(booru-grabber-core PRIVATE -Wall -Wextra)
 target_link_libraries(booru-grabber-core
   PUBLIC PkgConfig::GLIB PkgConfig::PIXBUF nlohmann_json::nlohmann_json
   PRIVATE PkgConfig::SOUP PkgConfig::LIBXML PkgConfig::SQLITE bg_quickjs lexbor_static Threads::Threads)
-install(TARGETS booru-grabber-core LIBRARY DESTINATION ${BG_LIBDIR} NAMELINK_SKIP)
+if(WIN32)
+  # DLLs live next to the executables
+  install(TARGETS booru-grabber-core RUNTIME DESTINATION ${BG_BINDIR})
+else()
+  install(TARGETS booru-grabber-core LIBRARY DESTINATION ${BG_LIBDIR} NAMELINK_SKIP)
+endif()
 
 # ---- site sources (TypeScript -> JavaScript) ---------------------------------
 add_subdirectory(sites)
@@ -155,7 +169,13 @@ if(BOORU_GRABBER_GUI)
   add_subdirectory(src/gui)
 endif()
 
-if(NOT BOORU_GRABBER_PORTABLE)
+if(WIN32)
+  # GTK finds the window icon in <prefix>/share/icons
+  install(DIRECTORY data/icons/hicolor DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
+  if(BOORU_GRABBER_PORTABLE)
+    install(FILES data/portable DESTINATION ${BG_BINDIR})
+  endif()
+elseif(NOT BOORU_GRABBER_PORTABLE)
   install(FILES data/io.github.TheElevatedOne.BooruGrabber.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES data/io.github.TheElevatedOne.BooruGrabber.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
   install(DIRECTORY data/icons/hicolor DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
