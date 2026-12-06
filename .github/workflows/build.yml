@@ -138,6 +138,25 @@ jobs:
           # The packaged CLI runs on its own DLLs, finds its sources and reaches a site over HTTPS
           "dist/stage/Booru Grabber/bin/booru-grabber-cli.exe" --profile "$(cygpath -m "$RUNNER_TEMP")/p2" -t cat_ears -s safebooru.org -rc
 
+      # Screenshots of the packaged program in Windows' light and dark app modes (rendered offscreen)
+      - name: Screenshots
+        run: |
+          exe="dist/stage/Booru Grabber/bin/booru-grabber.exe"
+          mkdir -p shots
+          for mode in light dark; do
+            profile="$(cygpath -m "$RUNNER_TEMP")/gui-$mode"
+            mkdir -p "$profile"
+            echo '{"version":2,"current":0,"tabs":[{"type":"tag","tags":["cat_ears"],"sites":["safebooru.org"],"page":1,"perpage":20}]}' > "$profile/tabs.json"
+            reg add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' //v AppsUseLightTheme //t REG_DWORD //d $([ $mode = light ] && echo 1 || echo 0) //f
+            timeout 120 "$exe" --profile="$profile" --screenshot="$(cygpath -m "$PWD")/shots/windows-$mode.png" --screenshot-delay=15 || true
+          done
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: shots/*.png
+
       - uses: actions/upload-artifact@v4
         with:
           name: booru-grabber-windows-x86_64
