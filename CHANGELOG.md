@@ -109,6 +109,8 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
   page information": the page URL was computed before the previous page was known.
 - rule34.paheal.net returned no images after a change of its thumbnail markup, and returned MD5s with a leading `/`;
   its post pages gave no tags and no file URL, and its search pages no tag list.
+- e621 searches showed "Page 1 of ?": the preset now reads the HTML listing first, which gives the page count and
+  the tags' site-wide counts and types (the JSON API gives neither).
 - e621's HTML API found no images and no tags in its current markup (posts as `data-*` attributes).
 - FurAffinity post pages gave no file URL and no date after a markup change.
 - Kemono search failed with "The JSON API does not support arbitrary search" and its HTML fallback found nothing.
