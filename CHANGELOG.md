@@ -29,7 +29,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
   the same name and the file's tags separated by `, ` (separator and underscores configurable).
 - File type filter: **Settings → Saving → Don't download these file types** and `--skip-ext=mp4,gif` skip files with
   those extensions.
-- FurAffinity preset (www.furaffinity.net).
+- FurAffinity preset (www.furaffinity.net); a pasted gallery, scraps or user link lists that user's submissions.
 - rule34.xxx and gelbooru.com API errors say where to set the user ID and API key they now require.
 - Three install modes from one build: an FHS install (`/usr/bin`, `/usr/lib`, `/usr/share/booru-grabber`,
   `/etc/booru-grabber`), a standalone directory (`packaging/make-portable.sh`, profile kept next to the

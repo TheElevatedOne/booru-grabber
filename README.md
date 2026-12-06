@@ -23,7 +23,8 @@ cum.st, pawchive): paste the creator's link as the search. Written in C++ with G
   ArtStation, Reddit, Zerochan, Wallhaven, Kemono (kemono, coomer, pawchive), cum.st and more. Add your own
   instance of any engine in **Sites → Add site**. `booru-grabber-cli --list-sites` prints them.
 - **Creator downloads**: on Kemono-style archives, search with a creator's link
-  (`https://kemono.cr/patreon/user/123`) to list all their posts, or a post's link for its files.
+  (`https://kemono.cr/patreon/user/123`) to list all their posts, or a post's link for its files. On FurAffinity,
+  a gallery or scraps link (`https://www.furaffinity.net/gallery/aomori/`) lists only that user's submissions.
 - **Your browser session**: sites behind a sign-in, Cloudflare or DDoS-Guard check work with the cookies and
   User-Agent of your browser, imported from a HAR capture or a cookies.txt file. See [Signed-in sites](#signed-in-and-protected-sites).
 - **Filenames from tokens**: `%artist%/%copyright%/%md5%.%ext%`, with conditionals, per-type rules for
