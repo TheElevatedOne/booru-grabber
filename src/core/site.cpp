@@ -694,6 +694,11 @@ net::Request Site::makeRequest(std::string url, const RequestOptions& opts) {
     }
     if(m_login) m_login->complementHeaders(req.headers);
     for(auto& [k, v] : requestHeaders()) req.headers[k] = v;
+    // Some file servers refuse browser user agents without the browser's own challenge cookies (pawchive's n*.pawchive.pw)
+    if(!opts.ref.empty()) {
+        std::string ua = m_settings->get("userAgent_" + opts.ref);
+        if(!ua.empty()) req.headers["User-Agent"] = replaceAll(ua, "%version%", BG_VERSION);
+    }
     for(auto& [k, v] : opts.headers) req.headers[k] = startsWith(v, "md5:") ? md5Hex(v.substr(4)) : v;
     req.saveTo = opts.saveTo;
     req.progress = opts.progress;

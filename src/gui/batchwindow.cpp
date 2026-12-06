@@ -156,7 +156,8 @@ BatchWindow::Row& BatchWindow::row(const ImagePtr& img) {
 
 void BatchWindow::progress(const ImagePtr& img, int64_t received, int64_t total) {
     Row& r = row(img);
-    m_bytes += received - r.received;
+    // A restarted download (retry, other size) starts counting from 0 again
+    m_bytes += received >= r.received ? received - r.received : received;
     r.received = received;
     r.total = total;
     double secs = std::max(0.001, (double)(g_get_monotonic_time() - r.start) / 1e6);

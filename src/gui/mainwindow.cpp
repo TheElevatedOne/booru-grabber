@@ -469,6 +469,21 @@ void MainWindow::tagMenu(const std::string& tag, GdkEvent* event, SearchTab* fro
 }
 
 void MainWindow::addImageToDownloads(const ImagePtr& img) {
+    // A gallery (a post with several files) is downloaded as its files, not its cover thumbnail
+    if(img->isGallery() && img->sitePtr()) {
+        DownloadQueryGroup g;
+        g.query.gallery = img;
+        g.site = img->sitePtr();
+        g.page = 1;
+        g.perpage = 100;
+        g.total = -1;
+        g.getBlacklisted = app().profile->settings().getBool("downloadblacklist", false);
+        g.filename = destinationFilename();
+        g.path = destinationFolder();
+        app().queue->addGroup(g);
+        setStatus("Added to the downloads: " + (img->name().empty() ? img->pageUrl() : img->name()));
+        return;
+    }
     DownloadQueryImage q;
     q.image = img;
     q.site = img->sitePtr();

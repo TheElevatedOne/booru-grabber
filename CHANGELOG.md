@@ -7,6 +7,8 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- pawchive downloads work: its file servers refuse browser user agents, so file downloads now identify as Booru Grabber (new per-site setting `userAgent_image`). **Get selected** and **Get this page** download all files of a post with several files instead of its thumbnail.
+- Batch download window: the total speed no longer goes negative when a download restarts.
 - Downloads that fail with a timeout, a dropped connection or a server error (HTTP 5xx) are tried again, 3 times by default after 5, 10 and 15 s (**Settings → Save → Retries after a network error**).
 - pawchive: opening a post with several files no longer logs two warnings each time (the HTML source, which can't open posts, is skipped).
 - Several copies of the program can run at once, each with its own window. The first one keeps the saved tabs, download list, monitors and tray icon; later ones start with a fresh tab. Settings changed in any of them are merged when saved instead of overwriting each other.
