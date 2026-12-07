@@ -7,6 +7,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- Right-click menus in the batch download window (copy link / page link / file path, open in the browser, open the file or its folder), the Downloads tab lists (start, edit, reset, remove, copy, open folder) and the Monitors tab. The Menu key opens them too.
 - Browser sessions without exporting files: **Sites → Settings → Network → Import cookies** reads a site's cookies and the User-Agent straight from Firefox (and forks) or Chromium, Chrome, Brave, Vivaldi and Edge (Linux; on Windows only Firefox and browsers without app-bound encryption). **Sign in…** opens the site in a built-in browser window (WebKitGTK, Linux) and uses its session. CLI: `--import-browser=BROWSER[:PROFILE]`, `--list-browsers`.
 - pawchive pacing, from what [Pawchive-Downloader](https://github.com/whyamihere773/Pawchive-Downloader) learned about the site: one file every 2.5 s across all its servers, 3 at once. Rate limits (HTTP 429/503) wait the server's `Retry-After` (or 20 s doubling up to 5 min), pause the whole site and never fall back to the thumbnail (site setting `download/retry_rate_limit`, 8 tries). A file pawchive hasn't copied yet (404) is fetched from the kemono.cr / coomer.st archive it came from, then tried twice more, then saved as its thumbnail. Sources can list other copies of a file as `file_url_alternatives`.
 - pawchive rate limiting: its file servers answer 404 while they throttle, so a missing file is tried again up to 6 times after 30 s, 1, 2, 4, 8 and 10 min, and all of the site's downloads wait meanwhile. After that its thumbnail is saved instead. pawchive now downloads 4 files at once. Site settings `download/retry_not_found`, `download/retry_not_found_delay` and `download/thumbnail_fallback`; global **Settings → Save → Save the thumbnail when the original and sample are missing**. HTTP 429/503 also pause the site's downloads for 30 s.
@@ -83,6 +84,9 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Fixed
 
+- Batch download window: "Follow downloaded files" no longer pulls the list down while you look at other rows. It stops when you scroll away or select rows and starts again when you scroll back to the latest file.
+- Kemono-style sites with tag files or a blacklist turned on: every file failed with "details error" (with nothing in the log), because the post page was loaded for tags these sites don't have.
+- A file whose header shows another extension is no longer an "Error renaming" when the file with the right extension already exists with the same contents: the duplicate is removed.
 - HTML pages with non-ASCII text were truncated before parsing (UTF-16 lengths passed for UTF-8 data), and
   every parsed page, CSS selector and text extraction leaked memory.
 - Comma-separated CSS selectors (`.cn, .cs`) returned the same node several times.

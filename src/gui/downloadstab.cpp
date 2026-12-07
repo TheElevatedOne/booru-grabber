@@ -107,6 +107,18 @@ DownloadsTab::DownloadsTab() {
     on<void, GtkTreeView*, GtkTreePath*, GtkTreeViewColumn*>(m_groups, "row-activated", [this](GtkTreeView*, GtkTreePath* path, GtkTreeViewColumn*) {
         editGroup((size_t)gtk_tree_path_get_indices(path)[0]);
     });
+    treeViewMenu(m_groups, [this, reset, remove](GtkWidget* menu) {
+        auto sel = selectedGroups();
+        if(sel.empty()) return;
+        buttonMenuItem(menu, "_Start", m_startBtn);
+        if(sel.size() == 1) menuItem(menu, "_Edit…", [this, i = sel[0]] { editGroup(i); });
+        buttonMenuItem(menu, "Rese_t", reset);
+        buttonMenuItem(menu, "_Remove", remove);
+        menuSeparator(menu);
+        auto searches = selectedColumnText(m_groups, G_SEARCH), folders = selectedColumnText(m_groups, G_FOLDER);
+        menuItem(menu, "_Copy search", [searches] { copyToClipboard(join(searches, "\n")); });
+        if(!folders.empty()) menuItem(menu, "Open _folder", [f = folders[0]] { openUri(f); });
+    });
     GtkWidget* top = vbox(0);
     gtk_box_pack_start(GTK_BOX(top), section("Searches"), FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(top), scrolled(m_groups, true), TRUE, TRUE, 0);
@@ -114,6 +126,26 @@ DownloadsTab::DownloadsTab() {
 
     m_uniqueStore = gtk_list_store_new(U_COLS, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     m_uniques = treeView(m_uniqueStore, {{"Site", U_SITE}, {"Image", U_ID}, {"Filename", U_FILENAME}, {"Folder", U_FOLDER}, {"Status", U_STATUS}});
+    treeViewMenu(m_uniques, [this, remove](GtkWidget* menu) {
+        auto sel = selectedUniques();
+        if(sel.empty()) return;
+        std::vector<std::string> urls, pages;
+        for(size_t i : sel) {
+            if(i >= app().queue->uniques().size()) continue;
+            if(auto& img = app().queue->uniques()[i].query.image) {
+                urls.push_back(img->url());
+                if(!img->pageUrl().empty()) pages.push_back(img->pageUrl());
+            }
+        }
+        buttonMenuItem(menu, "_Start", m_startBtn);
+        buttonMenuItem(menu, "_Remove", remove);
+        menuSeparator(menu);
+        if(!urls.empty()) menuItem(menu, "Copy _link", [urls] { copyToClipboard(join(urls, "\n")); });
+        if(!pages.empty()) menuItem(menu, "Copy _page link", [pages] { copyToClipboard(join(pages, "\n")); });
+        if(pages.size() == 1) menuItem(menu, "Open page in _browser", [u = pages[0]] { openUri(u); });
+        auto folders = selectedColumnText(m_uniques, U_FOLDER);
+        if(!folders.empty()) menuItem(menu, "Open _folder", [f = folders[0]] { openUri(f); });
+    });
     GtkWidget* bottom = vbox(0);
     gtk_box_pack_start(GTK_BOX(bottom), section("Single images"), FALSE, FALSE, 4);
     gtk_box_pack_start(GTK_BOX(bottom), scrolled(m_uniques, true), TRUE, TRUE, 0);

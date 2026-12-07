@@ -103,9 +103,10 @@ void ImageDownloader::save(Done done) {
     bool needUgoira = m_image->extension() == "zip" && s.getBool("Save/ConvertUgoira", false);
     int needTags = std::max(needExactTags(), fnLevel);
     bool filenameNeedTags = needTags == 2 || (needTags == 1 && m_image->hasUnknownTag());
-    bool blacklistNeedTags = m_blacklist && !m_blacklist->empty() && m_image->tags().empty();
+    bool hasDetails = m_image->sitePtr() && m_image->sitePtr()->detailsApi();
+    bool blacklistNeedTags = m_blacklist && !m_blacklist->empty() && m_image->tags().empty() && hasDetails;
     // Tag files: load the tags from the details when the listing had none (sites without tags have no details API)
-    if(s.getBool("Save/tagFile", false) && m_image->tags().empty() && m_image->sitePtr() && m_image->sitePtr()->detailsApi())
+    if(s.getBool("Save/tagFile", false) && m_image->tags().empty() && hasDetails)
         blacklistNeedTags = true;
     if(!blacklistNeedTags && !needFileUrl && !needUgoira && (!m_loadTags || !m_paths.empty() || !filenameNeedTags)) {
         loadedSave(Image::LoadResult::Ok);

@@ -767,7 +767,8 @@ TokenMap Image::generateTokens() const {
 void Image::loadDetails(std::function<void(LoadResult)> done, bool rateLimit) {
     if(done) m_detailsWaiters.push_back(std::move(done));
     if(m_detailsLoading && !rateLimit) return;
-    if(m_detailsLoaded || m_detailsUrl.empty() || !m_site) {
+    // Sites without a details parser (Kemono, Cum.st...) have nothing more to give: their page is not loaded
+    if(m_detailsLoaded || m_detailsUrl.empty() || !m_site || !m_site->detailsApi()) {
         finishDetails(LoadResult::Ok);
         return;
     }
@@ -977,6 +978,12 @@ std::string Image::postSaving(std::string path, SizeType sz, bool addMd5, bool s
             log("Invalid file extension (" + ext + " to " + headerExt + ") for `" + path + "`", LogLevel::Info);
             std::string newPath = buildPath(dirName(path), completeBaseName(path) + "." + headerExt);
             if(!fileExists(newPath) && renameFile(path, newPath)) {
+                path = newPath;
+                ext = headerExt;
+            } else if(fileExists(newPath) && sameFileContents(path, newPath)) {
+                // Saved before with the right extension (same name, e.g. %md5%): keep that one
+                log("`" + newPath + "` already exists, removing the copy with the wrong extension", LogLevel::Info);
+                removeFile(path);
                 path = newPath;
                 ext = headerExt;
             } else {

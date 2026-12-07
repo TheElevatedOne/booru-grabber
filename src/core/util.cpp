@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstring>
+#include <fstream>
 
 #include "html-entities.h"
 
@@ -564,6 +565,20 @@ bool ensureParent(const std::string& file) {
 }
 
 bool removeFile(const std::string& path) { return g_remove(path.c_str()) == 0; }
+
+bool sameFileContents(const std::string& a, const std::string& b) {
+    std::ifstream fa(a, std::ios::binary | std::ios::ate), fb(b, std::ios::binary | std::ios::ate);
+    if(!fa || !fb || fa.tellg() != fb.tellg()) return false;
+    fa.seekg(0);
+    fb.seekg(0);
+    char ba[65536], bb[65536];
+    while(fa && fb) {
+        fa.read(ba, sizeof ba);
+        fb.read(bb, sizeof bb);
+        if(fa.gcount() != fb.gcount() || std::memcmp(ba, bb, (size_t)fa.gcount()) != 0) return false;
+    }
+    return true;
+}
 
 bool renameFile(const std::string& from, const std::string& to) {
     if(g_rename(from.c_str(), to.c_str()) == 0) return true;

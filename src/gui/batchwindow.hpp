@@ -28,11 +28,17 @@ private:
     void finished();
     void updateCounters();
     void updateButtons();
+    void buildMenu(GtkWidget* menu);
+    void scrollTo(int index);
+    std::vector<int> selectedIndexes() const;
 
     GtkWidget *m_window, *m_status, *m_overall, *m_file, *m_view, *m_follow, *m_whenDone, *m_counter, *m_pause, *m_close;
     GtkListStore* m_store;
     std::map<const Image*, Row> m_rows;
-    std::vector<std::string> m_urls;
+    std::vector<std::string> m_urls, m_pages, m_files;  // by row
+    // Following stops while the user looks at other rows, and starts again when they scroll back to the last saved one
+    bool m_pinned = true, m_autoScrolling = false;
+    int m_lastSaved = -1;
     int m_done = 0;
     bool m_finished = false;
     gint64 m_lastSpeedTime = 0;

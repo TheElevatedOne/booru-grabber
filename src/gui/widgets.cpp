@@ -122,6 +122,64 @@ void popupMenu(GtkWidget* menu, GdkEvent* event) {
     gtk_menu_popup_at_pointer(GTK_MENU(menu), event);
 }
 
+void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build) {
+    auto show = [view, build](GdkEvent* event) {
+        GtkWidget* menu = gtk_menu_new();
+        build(menu);
+        GList* items = gtk_container_get_children(GTK_CONTAINER(menu));
+        bool empty = !items;
+        g_list_free(items);
+        if(empty) {
+            g_object_ref_sink(menu);
+            gtk_widget_destroy(menu);
+            g_object_unref(menu);
+            return;
+        }
+        popupMenu(menu, event);
+    };
+    onButtonPress(view, [view, show](GdkEventButton* e) {
+        if(e->type != GDK_BUTTON_PRESS || e->button != GDK_BUTTON_SECONDARY) return false;
+        GtkTreePath* path = nullptr;
+        if(gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(view), (gint)e->x, (gint)e->y, &path, nullptr, nullptr, nullptr)) {
+            GtkTreeSelection* sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(view));
+            if(!gtk_tree_selection_path_is_selected(sel, path)) {
+                gtk_tree_selection_unselect_all(sel);
+                gtk_tree_selection_select_path(sel, path);
+                gtk_tree_view_set_cursor(GTK_TREE_VIEW(view), path, nullptr, FALSE);
+            }
+            gtk_tree_path_free(path);
+        }
+        show((GdkEvent*)e);
+        return true;
+    });
+    on<gboolean, GtkWidget*>(view, "popup-menu", [show](GtkWidget*) -> gboolean {
+        show(nullptr);
+        return TRUE;
+    });
+}
+
+GtkWidget* buttonMenuItem(GtkWidget* menu, const std::string& text, GtkWidget* button) {
+    GtkWidget* item = menuItem(menu, text, [button] { gtk_button_clicked(GTK_BUTTON(button)); });
+    gtk_widget_set_sensitive(item, gtk_widget_is_sensitive(button));
+    return item;
+}
+
+std::vector<std::string> selectedColumnText(GtkWidget* view, int column) {
+    std::vector<std::string> out;
+    GtkTreeModel* model = nullptr;
+    GList* rows = gtk_tree_selection_get_selected_rows(gtk_tree_view_get_selection(GTK_TREE_VIEW(view)), &model);
+    for(GList* l = rows; l; l = l->next) {
+        GtkTreeIter it;
+        if(!gtk_tree_model_get_iter(model, &it, (GtkTreePath*)l->data)) continue;
+        gchar* v = nullptr;
+        gtk_tree_model_get(model, &it, column, &v, -1);
+        if(v) out.push_back(v);
+        g_free(v);
+    }
+    g_list_free_full(rows, (GDestroyNotify)gtk_tree_path_free);
+    return out;
+}
+
 GtkWidget* spin(double min, double max, double value, double step) {
     GtkWidget* s = gtk_spin_button_new_with_range(min, max, step);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), value);

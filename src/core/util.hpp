@@ -102,6 +102,8 @@ bool isWritable(const std::string& path);
 bool mkpath(const std::string& dir);
 bool ensureParent(const std::string& file);
 bool removeFile(const std::string& path);
+// Both files have the same bytes
+bool sameFileContents(const std::string& a, const std::string& b);
 bool renameFile(const std::string& from, const std::string& to);  // falls back to copy+delete across filesystems
 bool copyFile(const std::string& from, const std::string& to, bool overwrite = false);
 bool moveFile(const std::string& from, const std::string& to);

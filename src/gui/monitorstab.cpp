@@ -93,6 +93,20 @@ MonitorsTab::MonitorsTab() {
         app().profile->syncFavorites();
         refresh();
     });
+    auto buildMenu = [this, add, edit, remove, check, reset](GtkWidget* menu) {
+        Ref r;
+        if(selected(r)) {
+            buttonMenuItem(menu, "_Edit…", edit);
+            buttonMenuItem(menu, "_Check now", check);
+            buttonMenuItem(menu, "_Remove", remove);
+            menuSeparator(menu);
+            auto searches = selectedColumnText(m_view, 0);
+            menuItem(menu, "C_opy search", [searches] { copyToClipboard(join(searches, "\n")); });
+            menuSeparator(menu);
+        }
+        buttonMenuItem(menu, "_Add…", add);
+        buttonMenuItem(menu, "Reset count", reset);
+    };
     for(GtkWidget* w : {add, edit, remove, check, reset}) gtk_box_pack_start(GTK_BOX(bar), w, FALSE, FALSE, 0);
     m_status = label("");
     gtk_box_pack_end(GTK_BOX(bar), m_status, FALSE, FALSE, 6);
@@ -110,6 +124,7 @@ MonitorsTab::MonitorsTab() {
         gtk_tree_view_column_set_expand(c, i == 0);
         gtk_tree_view_append_column(GTK_TREE_VIEW(m_view), c);
     }
+    treeViewMenu(m_view, buildMenu);
     GtkWidget* sw = scrolled(m_view, true);
     gtk_widget_set_vexpand(sw, TRUE);
     gtk_box_pack_start(GTK_BOX(m_root), sw, TRUE, TRUE, 0);

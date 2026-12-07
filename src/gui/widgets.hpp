@@ -75,6 +75,13 @@ GtkWidget* menuItem(GtkWidget* menu, const std::string& text, std::function<void
 GtkWidget* checkMenuItem(GtkWidget* menu, const std::string& text, bool active, std::function<void(bool)> f);
 void menuSeparator(GtkWidget* menu);
 void popupMenu(GtkWidget* menu, GdkEvent* event = nullptr);
+// Right-click (or the Menu key) on a tree view: selects the row under the pointer unless it is already selected,
+// then shows the menu that build fills (nothing is shown when it stays empty)
+void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build);
+// Menu item doing what a toolbar button does (greyed out like the button)
+GtkWidget* buttonMenuItem(GtkWidget* menu, const std::string& text, GtkWidget* button);
+// Text of a column in the selected rows of a tree view
+std::vector<std::string> selectedColumnText(GtkWidget* view, int column);
 GtkWidget* spin(double min, double max, double value, double step = 1);
 GtkWidget* entry(const std::string& text = "", const std::string& placeholder = "");
 std::string entryText(GtkWidget* e);
