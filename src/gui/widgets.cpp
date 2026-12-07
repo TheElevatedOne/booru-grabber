@@ -1,5 +1,9 @@
 #include "gui/widgets.hpp"
 
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
+
 #include "core/profile.hpp"
 #include "core/paths.hpp"
 
@@ -120,6 +124,30 @@ void popupMenu(GtkWidget* menu, GdkEvent* event) {
         }, menu);
     });
     gtk_menu_popup_at_pointer(GTK_MENU(menu), event);
+}
+
+void setWindowClass(GtkWidget* window, const std::string& suffix) {
+    g_object_set_data_full(G_OBJECT(window), "bg-window-class", g_strdup(suffix.c_str()), g_free);
+}
+
+void installWindowClasses() {
+#ifdef GDK_WINDOWING_WAYLAND
+    // The app_id is sent once the toplevel exists, i.e. after the window is mapped
+    g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, [](GSignalInvocationHint*, guint, const GValue* params, gpointer) -> gboolean {
+        GObject* obj = (GObject*)g_value_get_object(&params[0]);
+        if(!GTK_IS_WINDOW(obj) || gtk_window_get_window_type(GTK_WINDOW(obj)) != GTK_WINDOW_TOPLEVEL) return TRUE;
+        g_signal_connect_after(obj, "map", G_CALLBACK(+[](GtkWidget* w, gpointer) {
+            GdkWindow* gw = gtk_widget_get_window(w);
+            if(!gw || !GDK_IS_WAYLAND_WINDOW(gw)) return;
+            auto* suffix = static_cast<const char*>(g_object_get_data(G_OBJECT(w), "bg-window-class"));
+            std::string id = "booru-grabber";
+            if(!suffix) id += "-dialog";
+            else if(*suffix) id += std::string("-") + suffix;
+            gdk_wayland_window_set_application_id(gw, id.c_str());
+        }), nullptr);
+        return TRUE;
+    }, nullptr, nullptr);
+#endif
 }
 
 void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build) {

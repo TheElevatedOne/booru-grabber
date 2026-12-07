@@ -186,7 +186,7 @@ Text between `<` and `>` is kept only when every token and tag in it is present.
 condition. One rule per line:
 
 ```text
-rating:explicit | %md5%.%ext% | ~/Pictures/Booru Grabber/explicit
+rating:explicit | %md5%.%ext% | ~/Pictures/booru-grabber/explicit
 "comic" | %copyright%/%id%.%ext% |
 ```
 

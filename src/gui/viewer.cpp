@@ -44,6 +44,7 @@ void ViewerWindow::setImages(std::vector<ImagePtr> images, size_t index) {
 void ViewerWindow::build() {
     Settings& s = app().profile->settings();
     m_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    setWindowClass(m_window, "viewer");
     addClass(m_window, "bg");
     gtk_window_set_default_size(GTK_WINDOW(m_window), (int)s.getInt("Viewer/width", 1100), (int)s.getInt("Viewer/height", 800));
     gtk_window_set_transient_for(GTK_WINDOW(m_window), nullptr);

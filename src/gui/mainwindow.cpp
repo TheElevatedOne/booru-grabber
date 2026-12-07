@@ -22,6 +22,7 @@ namespace bg::gui {
 MainWindow::MainWindow(GtkApplication* gtkApp) {
     Settings& s = app().profile->settings();
     m_window = gtk_application_window_new(gtkApp);
+    setWindowClass(m_window, "");
     addClass(m_window, "bg");
     gtk_window_set_title(GTK_WINDOW(m_window), BG_APP_NAME);
     gtk_window_set_icon_name(GTK_WINDOW(m_window), "booru-grabber");

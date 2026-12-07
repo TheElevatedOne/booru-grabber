@@ -119,6 +119,7 @@ static void followWindowsTheme() {
 #endif
 
 void onStartup(GtkApplication* gtkApp) {
+    installWindowClasses();
 #ifdef _WIN32
     // Adwaita in Windows' app mode, checked again every 2 s so switching the mode applies right away
     g_object_set(gtk_settings_get_default(), "gtk-theme-name", "Adwaita", "gtk-font-name", "Segoe UI 9", nullptr);

@@ -436,7 +436,7 @@ std::string Profile::savePath() const {
     std::string p = expandHome(m_settings->get("Save/path"));
     if(!p.empty()) return p;
     const char* pictures = g_get_user_special_dir(G_USER_DIRECTORY_PICTURES);
-    return buildPath(pictures && *pictures ? pictures : g_get_home_dir(), "Booru Grabber");
+    return buildPath(pictures && *pictures ? pictures : g_get_home_dir(), "booru-grabber");
 }
 
 void Profile::purgeTemp(int maxAge) {

@@ -260,7 +260,7 @@ site's account options page) in **Sites → Settings → Login** instead.
 | Log (`logs/main.log`) | `$XDG_STATE_HOME/booru-grabber` |
 | System defaults | `/etc/booru-grabber/settings.ini`, then `$XDG_CONFIG_DIRS/booru-grabber/settings.ini` |
 | Site sources | `/usr/share/booru-grabber/sites` |
-| Downloads, when no folder is set | `$XDG_PICTURES_DIR/Booru Grabber` |
+| Downloads, when no folder is set | `$XDG_PICTURES_DIR/booru-grabber` |
 
 Settings missing from your `settings.ini` come from the system defaults, so an administrator or a package can
 change the defaults in `/etc`.

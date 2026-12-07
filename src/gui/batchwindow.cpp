@@ -37,6 +37,7 @@ GtkWindow* BatchWindow::window() { return g_batch ? GTK_WINDOW(g_batch->m_window
 
 BatchWindow::BatchWindow(GtkWindow* parent) {
     m_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    setWindowClass(m_window, "batch");
     gtk_window_set_title(GTK_WINDOW(m_window), "Batch download");
     gtk_window_set_transient_for(GTK_WINDOW(m_window), parent);
     gtk_window_set_default_size(GTK_WINDOW(m_window), 900, 540);

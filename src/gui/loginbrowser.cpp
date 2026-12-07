@@ -91,6 +91,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
     w->host = host;
     w->done = std::move(done);
     w->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    setWindowClass(w->window, "login");
     gtk_window_set_title(GTK_WINDOW(w->window), ("Sign in – " + host).c_str());
     gtk_window_set_transient_for(GTK_WINDOW(w->window), parent);
     gtk_window_set_modal(GTK_WINDOW(w->window), TRUE);

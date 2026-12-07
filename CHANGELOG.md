@@ -70,7 +70,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Changed
 
-- Downloads without a configured folder go to `$XDG_PICTURES_DIR/Booru Grabber` instead of the working directory.
+- Downloads without a configured folder go to `$XDG_PICTURES_DIR/booru-grabber` instead of the working directory.
 - Files being viewed are stored in the cache directory instead of `$XDG_RUNTIME_DIR` (which is in RAM).
 - The download list (`restore.igl`), favorites, monitors and history keep the Qt version's JSON formats; the
   settings keep its INI format.
@@ -84,6 +84,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Fixed
 
+- Window classes (Wayland app_id) follow the app name: `booru-grabber` for the main window, `booru-grabber-batch`, `booru-grabber-viewer`, `booru-grabber-login` and `booru-grabber-dialog` for the others, so window rules can tell them apart.
 - Batch download window: "Follow downloaded files" no longer pulls the list down while you look at other rows. It stops when you scroll away or select rows and starts again when you scroll back to the latest file.
 - Kemono-style sites with tag files or a blacklist turned on: every file failed with "details error" (with nothing in the log), because the post page was loaded for tags these sites don't have.
 - A file whose header shows another extension is no longer an "Error renaming" when the file with the right extension already exists with the same contents: the duplicate is removed.

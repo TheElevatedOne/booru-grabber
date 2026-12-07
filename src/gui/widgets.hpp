@@ -75,6 +75,10 @@ GtkWidget* menuItem(GtkWidget* menu, const std::string& text, std::function<void
 GtkWidget* checkMenuItem(GtkWidget* menu, const std::string& text, bool active, std::function<void(bool)> f);
 void menuSeparator(GtkWidget* menu);
 void popupMenu(GtkWidget* menu, GdkEvent* event = nullptr);
+// Window class (Wayland app_id): "booru-grabber" for the main window, "booru-grabber-<suffix>" for other window
+// types, "booru-grabber-dialog" for windows without one. installWindowClasses applies it to every window.
+void setWindowClass(GtkWidget* window, const std::string& suffix);
+void installWindowClasses();
 // Right-click (or the Menu key) on a tree view: selects the row under the pointer unless it is already selected,
 // then shows the menu that build fills (nothing is shown when it stays empty)
 void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build);
