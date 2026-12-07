@@ -7,6 +7,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- pawchive rate limiting: its file servers answer 404 while they throttle, so a missing file is tried again up to 6 times after 30 s, 1, 2, 4, 8 and 10 min, and all of the site's downloads wait meanwhile. After that its thumbnail is saved instead. pawchive now downloads 4 files at once. Site settings `download/retry_not_found`, `download/retry_not_found_delay` and `download/thumbnail_fallback`; global **Settings → Save → Save the thumbnail when the original and sample are missing**. HTTP 429/503 also pause the site's downloads for 30 s.
 - Batch downloads start after the first page instead of after listing up to 1,000 posts. pawchive/Kemono creator downloads use the JSON listing, which already holds every post's files, instead of one request per post (1,117 requests for a big creator). Posts without files are skipped.
 - The CLI and monitors fall back to `%md5%.%ext%` when no filename is set.
 - pawchive downloads work: its file servers refuse browser user agents, so file downloads now identify as Booru Grabber (new per-site setting `userAgent_image`). **Get selected** and **Get this page** download all files of a post with several files instead of its thumbnail.

@@ -239,15 +239,40 @@ void ImageDownloader::loadImage(bool rateLimit) {
     }, opts);
 }
 
+void ImageDownloader::retryLater(unsigned seconds) {
+    auto* weak = new std::weak_ptr<ImageDownloader>(weak_from_this());
+    g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, seconds, [](gpointer p) -> gboolean {
+        if(auto self = static_cast<std::weak_ptr<ImageDownloader>*>(p)->lock())
+            if(self->m_running) self->loadImage();
+        return G_SOURCE_REMOVE;
+    }, weak, [](gpointer p) { delete static_cast<std::weak_ptr<ImageDownloader>*>(p); });
+}
+
 void ImageDownloader::onResponse(const net::Response& r) {
     if(r.code == net::Error::Canceled) return;
     if(r.code == net::Error::NotFound) {
         removeFile(m_temporaryPath);
         Settings& s = m_profile->settings();
+        Site* site = m_image->site();
+        // Some servers answer 404 while they rate limit (pawchive): wait, slow the whole site down and try again
+        int maxNotFound = site ? (int)site->settings().getInt("download/retry_not_found", 0) : 0;
+        if(m_notFoundRetries < maxNotFound) {
+            m_notFoundRetries++;
+            int base = site ? (int)site->settings().getInt("download/retry_not_found_delay", 30) : 30;
+            unsigned delay = (unsigned)std::min(600, base << std::min(m_notFoundRetries - 1, 5));
+            if(site) site->pauseDownloads((int)delay * 1000);
+            log("Not found, the site may be rate limiting: `" + m_url + "`. New try in " + std::to_string(delay) + " s (" +
+                    std::to_string(m_notFoundRetries) + "/" + std::to_string(maxNotFound) + "); the site's other downloads wait too.",
+                LogLevel::Warning);
+            retryLater(delay);
+            return;
+        }
         bool sampleFallback = s.getBool("Save/samplefallback", true);
         bool shouldFallback = m_size == SizeType::Full && sampleFallback && !m_image->url(SizeType::Sample).empty() &&
                               m_image->url(SizeType::Sample) != m_image->url(SizeType::Full);
-        std::string newExt = m_rotate ? m_image->nextExtension() : "";
+        std::string thumb = m_image->url(SizeType::Thumbnail);
+        bool thumbFallback = (s.getBool("Save/thumbnailfallback", false) || (site && site->settings().getBool("download/thumbnail_fallback", false))) && !m_tryingThumbnail && !thumb.empty() && thumb != m_url;
+        std::string newExt = m_rotate && maxNotFound == 0 ? m_image->nextExtension() : "";
         if(!newExt.empty()) {
             m_url = urlSetExtension(m_image->url(m_size), newExt);
             log("Image not found. New try with extension " + newExt + " (" + m_url + ")...", LogLevel::Info);
@@ -256,7 +281,14 @@ void ImageDownloader::onResponse(const net::Response& r) {
         } else if(shouldFallback && !m_tryingSample) {
             m_url = m_image->url(SizeType::Sample);
             m_tryingSample = true;
+            m_notFoundRetries = 0;
             log("Image not found. New try with its sample (" + m_url + ")...", LogLevel::Warning);
+            loadImage();
+        } else if(thumbFallback) {
+            m_url = thumb;
+            m_tryingThumbnail = true;
+            m_notFoundRetries = maxNotFound;  // the thumbnail server is separate: one try
+            log("Image not found. Saving its thumbnail instead (" + m_url + ")...", LogLevel::Warning);
             loadImage();
         } else {
             log("Image not found: " + m_url, LogLevel::Warning);
@@ -274,6 +306,7 @@ void ImageDownloader::onResponse(const net::Response& r) {
         if((r.status == 429 || r.status == 503 || r.status == 509) && m_retries < 5) {
             m_retries++;
             log("Rate limit reached (" + std::to_string(r.status) + ") for `" + m_url + "`. New try.", LogLevel::Warning);
+            if(Site* site = m_image->site()) site->pauseDownloads(30000);
             loadImage(true);
             return;
         }
@@ -287,12 +320,7 @@ void ImageDownloader::onResponse(const net::Response& r) {
             log("Network error for the image `" + m_url + "`: " + r.error + ". New try in " + std::to_string(delay) + " s (" +
                     std::to_string(m_retries) + "/" + std::to_string(maxRetries) + ").",
                 LogLevel::Warning);
-            auto* weak = new std::weak_ptr<ImageDownloader>(weak_from_this());
-            g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, delay, [](gpointer p) -> gboolean {
-                if(auto self = static_cast<std::weak_ptr<ImageDownloader>*>(p)->lock())
-                    if(self->m_running) self->loadImage();
-                return G_SOURCE_REMOVE;
-            }, weak, [](gpointer p) { delete static_cast<std::weak_ptr<ImageDownloader>*>(p); });
+            retryLater(delay);
             return;
         }
         log("Network error for the image `" + m_url + "`: " + r.error, LogLevel::Error);

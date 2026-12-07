@@ -328,6 +328,11 @@ void Scheduler::clear() {
     m_queue.clear();
 }
 
+void Scheduler::pause(int type, int ms) {
+    int64_t until = nowMs() + ms;
+    if(m_pausedUntil[type] < until) m_pausedUntil[type] = until;
+}
+
 void Scheduler::next() {
     while(m_active < m_max && !m_queue.empty()) {
         Entry e = m_queue.front();
@@ -337,6 +342,7 @@ void Scheduler::next() {
         int interval = m_intervals.count(e.type) ? m_intervals[e.type] : 0;
         int64_t last = m_last.count(e.type) ? m_last[e.type] : 0;
         int64_t wait = std::max<int64_t>(0, last + interval - now);
+        if(m_pausedUntil.count(e.type)) wait = std::max<int64_t>(wait, m_pausedUntil[e.type] - now);
         m_last[e.type] = now + wait;
         m_active++;
         std::weak_ptr<bool> alive = m_alive;

@@ -51,7 +51,8 @@ private:
     SaveResults afterTemporarySave(SaveResult result);
     SaveResults makeResult(const StringList& paths, SaveResult r) const;
     void finish(const SaveResults& r);
-    SizeType currentSize() const { return m_tryingSample ? SizeType::Sample : m_size; }
+    SizeType currentSize() const { return m_tryingThumbnail ? SizeType::Thumbnail : (m_tryingSample ? SizeType::Sample : m_size); }
+    void retryLater(unsigned seconds);
 
     Profile* m_profile;
     ImagePtr m_image;
@@ -63,7 +64,8 @@ private:
     SizeType m_size = SizeType::Full;
     const Blacklist* m_blacklist = nullptr;
     std::string m_url, m_temporaryPath;
-    bool m_tryingSample = false, m_running = false;
+    bool m_tryingSample = false, m_tryingThumbnail = false, m_running = false;
+    int m_notFoundRetries = 0;
     int m_retries = 0;
     std::shared_ptr<net::Reply> m_reply;
     Done m_done;

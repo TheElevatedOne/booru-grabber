@@ -64,6 +64,11 @@ public:
 
     // Network
     std::shared_ptr<net::Reply> get(const std::string& url, QueryType type, net::Callback cb, RequestOptions opts = {});
+    // Holds back this site's file downloads (rate limit)
+    void pauseDownloads(int ms) {
+        m_scheduler.pause((int)QueryType::Img, ms);
+        m_scheduler.pause((int)QueryType::Retry, ms);
+    }
     std::shared_ptr<net::Reply> post(const std::string& url, const std::string& body, const std::string& contentType, QueryType type,
                                      net::Callback cb, RequestOptions opts = {});
     std::string fixUrl(const std::string& url, const std::string& old = "") const;

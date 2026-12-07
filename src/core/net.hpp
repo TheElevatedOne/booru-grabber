@@ -111,6 +111,8 @@ public:
     void setInterval(int type, int ms) { m_intervals[type] = ms; }
     std::shared_ptr<Reply> enqueue(int type, Request req, Callback cb);
     void clear();
+    // Holds back requests of this type for ms milliseconds (a server signalling a rate limit)
+    void pause(int type, int ms);
     int active() const { return m_active; }
     int queued() const { return (int)m_queue.size(); }
 
@@ -122,7 +124,7 @@ private:
     };
     std::deque<Entry> m_queue;
     std::map<int, int> m_intervals;
-    std::map<int, int64_t> m_last;
+    std::map<int, int64_t> m_last, m_pausedUntil;
     int m_max = 10, m_active = 0;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 
