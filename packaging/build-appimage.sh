@@ -24,7 +24,7 @@ if [ ! -x "$tools/linuxdeploy-plugin-gtk.sh" ]; then
   chmod +x "$tools/linuxdeploy-plugin-gtk.sh"
 fi
 
-cmake -S "$root" -B "$stage/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBOORU_GRABBER_TESTS=OFF \
+cmake -S "$root" -B "$stage/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBOORU_GRABBER_TESTS=OFF -DBOORU_GRABBER_WEBKIT=OFF \
   -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_SYSCONFDIR=/usr/etc >/dev/null
 cmake --build "$stage/build"
 DESTDIR="$stage/AppDir" cmake --install "$stage/build" --strip >/dev/null

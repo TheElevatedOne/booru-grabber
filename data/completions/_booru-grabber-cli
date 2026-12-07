@@ -43,4 +43,6 @@ _arguments -s \
     '--profile=[keep all settings and data in this directory]:folder:_files -/' \
     '--portable[keep settings and data next to the program]' \
     '--import-profile=[import a profile of the original Qt program]:folder:_files -/' \
-    '--import-session=[use your browser session for the -s sites]:file:_files -g "*.(har|txt|json)"'
+    '--import-session=[use your browser session for the -s sites]:file:_files -g "*.(har|txt|json)"' \
+    '--import-browser=[read the -s sites cookies from an installed browser]:browser:(${(f)"$(booru-grabber-cli --list-browsers 2>/dev/null | cut -d" " -f1)"})' \
+    '--list-browsers[list the browser profiles --import-browser can read]'

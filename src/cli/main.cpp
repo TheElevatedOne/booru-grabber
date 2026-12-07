@@ -6,6 +6,7 @@
 #include <iostream>
 
 #include "config.hpp"
+#include "core/browsercookies.hpp"
 #include "core/download.hpp"
 #include "core/logger.hpp"
 #include "core/monitoring.hpp"
@@ -18,13 +19,13 @@ namespace {
 
 struct CliOptions {
     gchar *tags = nullptr, *sources = nullptr, *location = nullptr, *filename = nullptr, *user = nullptr, *password = nullptr;
-    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr, *parseFile = nullptr, *parseApi = nullptr, *importSession = nullptr, *skipExt = nullptr;
+    gchar *tagsBlacklist = nullptr, *postfilter = nullptr, *tagsFormat = nullptr, *proxy = nullptr, *getDetails = nullptr, *parseFile = nullptr, *parseApi = nullptr, *importSession = nullptr, *importBrowser = nullptr, *skipExt = nullptr;
     gboolean parseDetails = FALSE, tagsFile = FALSE;
     gchar *profile = nullptr, *importProfile = nullptr;
     gint page = 1, max = -1, perpage = 20, tagsMin = 0;
     gboolean blacklist = FALSE, noDuplicates = FALSE, debug = FALSE, ignoreError = FALSE, noLogin = FALSE, json = FALSE;
     gboolean loadDetails = FALSE, loadTagDatabase = FALSE, returnCount = FALSE, returnTags = FALSE, returnPureTags = FALSE;
-    gboolean returnImages = FALSE, download = FALSE, cli = FALSE, version = FALSE, portable = FALSE, listSites = FALSE;
+    gboolean returnImages = FALSE, download = FALSE, cli = FALSE, version = FALSE, portable = FALSE, listSites = FALSE, listBrowsers = FALSE;
 };
 
 GMainLoop* g_loop = nullptr;
@@ -170,6 +171,9 @@ int main(int argc, char** argv) {
         {"list-sites", 0, 0, G_OPTION_ARG_NONE, &o.listSites, "List the configured sites and their sources", nullptr},
         {"import-session", 0, 0, G_OPTION_ARG_FILENAME, &o.importSession,
          "Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit", "FILE"},
+        {"import-browser", 0, 0, G_OPTION_ARG_STRING, &o.importBrowser,
+         "Read the -s sites' cookies straight from an installed browser (see --list-browsers) and exit", "BROWSER[:PROFILE]"},
+        {"list-browsers", 0, 0, G_OPTION_ARG_NONE, &o.listBrowsers, "List the browser profiles --import-browser can read", nullptr},
         {"parse-file", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME, &o.parseFile, "Debug: parse a saved search page of the -s site", "FILE"},
         {"parse-api", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_STRING, &o.parseApi, "Debug: API used by --parse-file (default Html)", "NAME"},
         {"parse-details", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &o.parseDetails, "Debug: --parse-file is a details page", nullptr},
@@ -284,9 +288,14 @@ int main(int argc, char** argv) {
     bool started = false;
     std::vector<std::shared_ptr<void>> keepAlive;  // pages, loaders and replies of the running command
 
-    if(o.importSession) {
+    if(o.listBrowsers) {
+        for(auto& b : findBrowserProfiles()) printf("%-32s %s\n", b.id.c_str(), b.label().c_str());
+        return 0;
+    }
+
+    if(o.importSession || o.importBrowser) {
         if(!o.sources) {
-            fprintf(stderr, "--import-session needs -s SITE\n");
+            fprintf(stderr, "%s needs -s SITE\n", o.importSession ? "--import-session" : "--import-browser");
             return 1;
         }
         int failed = 0;
@@ -298,7 +307,8 @@ int main(int argc, char** argv) {
                 continue;
             }
             int n = 0;
-            std::string err = it->second->importBrowserSession(o.importSession, &n);
+            std::string err = o.importSession ? it->second->importBrowserSession(o.importSession, &n)
+                                              : it->second->importSession(readBrowserCookies(o.importBrowser, it->second->host()), o.importBrowser, &n);
             if(!err.empty()) {
                 fprintf(stderr, "%s: %s\n", name.c_str(), err.c_str());
                 failed++;

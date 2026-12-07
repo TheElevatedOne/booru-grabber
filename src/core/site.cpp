@@ -719,7 +719,10 @@ std::shared_ptr<net::Reply> Site::post(const std::string& url, const std::string
 }
 
 std::string Site::importBrowserSession(const std::string& file, int* cookieCount) {
-    BrowserSession b = readBrowserSession(file, host());
+    return importSession(readBrowserSession(file, host()), file, cookieCount);
+}
+
+std::string Site::importSession(const BrowserSession& b, const std::string& from, int* cookieCount) {
     if(!b.error.empty()) return b.error;
     // Replace the stored cookies of the same names, keep the others
     std::map<std::string, std::string> merged;
@@ -738,7 +741,7 @@ std::string Site::importBrowserSession(const std::string& file, int* cookieCount
     for(auto& c : b.cookies) net::Session::instance().addCookie(host(), c);
     if(cookieCount) *cookieCount = (int)b.cookies.size();
     log("[" + url() + "] Imported " + std::to_string(b.cookies.size()) + " cookies" + (b.userAgent.empty() ? "" : " and the User-Agent") +
-            " from " + file,
+            " from " + from,
         LogLevel::Info);
     return "";
 }

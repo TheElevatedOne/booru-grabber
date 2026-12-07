@@ -19,6 +19,7 @@ endif()
 option(BOORU_GRABBER_GUI "Build the GTK 3 interface" ON)
 option(BOORU_GRABBER_TESTS "Build the test suite" ON)
 option(BOORU_GRABBER_TRAY "Tray icon through libayatana-appindicator (if found)" ON)
+option(BOORU_GRABBER_WEBKIT "Built-in sign-in browser window through WebKitGTK 4.1 (if found)" ON)
 option(BOORU_GRABBER_RELOCATABLE "Use $ORIGIN-relative RPATHs so the installed tree can be moved" ON)
 option(BOORU_GRABBER_PORTABLE "Install as a self-contained directory that keeps its profile next to the binaries" OFF)
 option(BOORU_GRABBER_FETCH_QUICKJS "Download and build quickjs-ng if it is not installed" ON)
@@ -76,6 +77,12 @@ pkg_check_modules(SOUP REQUIRED IMPORTED_TARGET libsoup-3.0>=3.0)
 pkg_check_modules(LIBXML REQUIRED IMPORTED_TARGET libxml-2.0)
 pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
 pkg_check_modules(PIXBUF REQUIRED IMPORTED_TARGET gdk-pixbuf-2.0)
+# Decrypting cookies read from Chromium-based browsers
+pkg_check_modules(NETTLE REQUIRED IMPORTED_TARGET nettle)
+if(NOT WIN32)
+  # Chromium's cookie key in the system keyring (GNOME Keyring, KeePassXC...); without it only "v10" cookies are read
+  pkg_check_modules(LIBSECRET IMPORTED_TARGET libsecret-1)
+endif()
 find_package(nlohmann_json 3.9 REQUIRED)
 
 # quickjs-ng: system library (Arch: quickjs-ng) or a pinned download
@@ -133,7 +140,13 @@ target_include_directories(booru-grabber-core
 target_compile_options(booru-grabber-core PRIVATE -Wall -Wextra)
 target_link_libraries(booru-grabber-core
   PUBLIC PkgConfig::GLIB PkgConfig::PIXBUF nlohmann_json::nlohmann_json
-  PRIVATE PkgConfig::SOUP PkgConfig::LIBXML PkgConfig::SQLITE bg_quickjs lexbor_static Threads::Threads)
+  PRIVATE PkgConfig::SOUP PkgConfig::LIBXML PkgConfig::SQLITE PkgConfig::NETTLE bg_quickjs lexbor_static Threads::Threads)
+if(WIN32)
+  target_link_libraries(booru-grabber-core PRIVATE crypt32)
+elseif(LIBSECRET_FOUND)
+  target_link_libraries(booru-grabber-core PRIVATE PkgConfig::LIBSECRET)
+  target_compile_definitions(booru-grabber-core PRIVATE BG_HAVE_LIBSECRET)
+endif()
 if(WIN32)
   # DLLs live next to the executables
   install(TARGETS booru-grabber-core RUNTIME DESTINATION ${BG_BINDIR})

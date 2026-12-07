@@ -23,6 +23,10 @@ _booru_grabber_cli()
             _filedir '@(har|txt|json)'
             return
             ;;
+        --import-browser)
+            COMPREPLY=($(compgen -W "$(booru-grabber-cli --list-browsers 2>/dev/null | awk '{print $1}')" -- "$cur"))
+            return
+            ;;
         -t | --tags | -f | --filename | -u | --user | -w | --password | --tags-blacklist | -r | --postfilter | \
             --tags-format | --proxy | --get-details | --skip-ext | -p | --page | -m | --max | -i | --perpage | --tags-min)
             return
@@ -33,7 +37,7 @@ _booru_grabber_cli()
             -f --filename -u --user -w --password -b --blacklist --tags-blacklist -r --postfilter -n --no-duplicates
             -d --debug --tags-min --tags-format --ignore-error --proxy --no-login -j --json --load-details
             --get-details --load-tag-database --return-count --return-tags --return-pure-tags --return-images
-            --download --tags-file --skip-ext --list-sites --profile --portable --import-profile --import-session -v --version' -- "$cur"))
+            --download --tags-file --skip-ext --list-sites --profile --portable --import-profile --import-session --import-browser --list-browsers -v --version' -- "$cur"))
     fi
 } &&
     complete -F _booru_grabber_cli booru-grabber-cli

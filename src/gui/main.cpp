@@ -15,6 +15,8 @@
 #include "core/site.hpp"
 #include "gui/mainwindow.hpp"
 #include "gui/batchwindow.hpp"
+#include "gui/loginbrowser.hpp"
+#include "gui/sitesdialog.hpp"
 #include "gui/style.hpp"
 #include "gui/thumbnails.hpp"
 #include "gui/searchtab.hpp"
@@ -171,6 +173,28 @@ void onStartup(GtkApplication* gtkApp) {
                 BatchWindow::open(g_window->window());
                 app().queue->start();
                 g_offscreen = moveOffscreen(BatchWindow::window(), 900, 540);
+            } else if(page.rfind("site:", 0) == 0) {  // "site:<url>[:<tab>]", e.g. site:pawchive.pw:network
+                std::string rest = page.substr(5), tab;
+                auto colon = rest.find(':');
+                if(colon != std::string::npos) {
+                    tab = rest.substr(colon + 1);
+                    rest = rest.substr(0, colon);
+                }
+                if(auto site = app().profile->site(rest)) siteSettingsDialog(g_window->window(), site.get(), tab);
+            } else if(page.rfind("login:", 0) == 0) {  // the sign-in browser window for a site
+                if(auto site = app().profile->site(page.substr(6)))
+                    if(GtkWindow* w = openLoginBrowser(g_window->window(), site->baseUrl(), site->host(), [site](BrowserSession b) {
+                            log("Login window session: " + std::to_string(b.cookies.size()) + " cookies (" + join(b.cookies, " | ") + "), UA " + b.userAgent +
+                                    (b.error.empty() ? "" : ", error " + b.error),
+                                LogLevel::Warning);
+                        })) {
+                        g_offscreen = moveOffscreen(w, 1000, 760);
+                        // Take the session a little before the screenshot
+                        g_timeout_add_seconds((guint)std::max(2, g_opts.screenshotDelay / 2 - 2), [](gpointer p) -> gboolean {
+                            useLoginBrowserSession(GTK_WINDOW(p));
+                            return G_SOURCE_REMOVE;
+                        }, w);
+                    }
             } else if(page.rfind("settings", 0) == 0)  // "settings" or "settings:<page id>"
                 settingsDialog(g_window->window(), page.size() > 9 ? page.substr(9) : "");  // runs its own loop until the screenshot closes it
             else if(!g_window->showPage(page))

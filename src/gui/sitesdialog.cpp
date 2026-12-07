@@ -1,9 +1,11 @@
 #include "gui/sitesdialog.hpp"
 
+#include "core/browsercookies.hpp"
 #include "core/browsersession.hpp"
 
 #include "core/download.hpp"
 #include "core/profile.hpp"
+#include "gui/loginbrowser.hpp"
 
 namespace bg::gui {
 
@@ -181,9 +183,9 @@ static std::string textOf(GtkWidget* tv) {
     return r;
 }
 
-void siteSettingsDialog(GtkWindow* parent, Site* site) {
+void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     Settings& s = site->settings();
-    GtkWidget* d = dialog(parent, "Settings of " + site->url(), 620, 560);
+    GtkWidget* d = dialog(parent, "Settings of " + site->url(), 720, 560);
     GtkWidget* nb = gtk_notebook_new();
 
     // General
@@ -302,22 +304,16 @@ void siteSettingsDialog(GtkWindow* parent, Site* site) {
     GtkWidget* csw = scrolled(cookiesView, true);
     gtk_widget_set_size_request(csw, -1, 70);
     gridRow(net, 1, "Cookies", csw, "One \"name=value\" per line, sent with every request");
-    // Sign-ins and Cloudflare checks done in the browser: take its cookies and User-Agent
+    // Sign-ins and Cloudflare checks done in a browser: take its cookies and User-Agent
+    GtkWidget* importBox = vbox(4);
     GtkWidget* importRow = hbox(6);
-    GtkWidget* importSession = button("Import browser session…", "document-open-symbolic");
     GtkWidget* importResult = label("");
     gtk_label_set_ellipsize(GTK_LABEL(importResult), PANGO_ELLIPSIZE_END);
-    gtk_widget_set_tooltip_text(importSession,
-                                "Load the cookies and User-Agent your browser uses for this site, from a HAR capture "
-                                "(developer tools → Network → Save all as HAR) or a cookies.txt export. "
-                                "Use it for sites that need a sign-in or show a Cloudflare check.");
-    onClicked(importSession, [d, site, headersView, cookiesView, importResult] {
-        std::string file = chooseFile(GTK_WINDOW(d), "Browser session (HAR capture or cookies.txt)", false, "", "HAR captures and cookies.txt",
-                                      "*.har;*.txt;*.json");
-        if(file.empty()) return;
-        BrowserSession b = readBrowserSession(file, site->host());
+    gtk_widget_set_halign(importResult, GTK_ALIGN_START);
+    auto apply = [site, headersView, cookiesView, importResult](const BrowserSession& b) {
         if(!b.error.empty()) {
             gtk_label_set_text(GTK_LABEL(importResult), b.error.c_str());
+            gtk_widget_set_tooltip_text(importResult, b.error.c_str());
             return;
         }
         std::map<std::string, std::string> merged;
@@ -337,10 +333,53 @@ void siteSettingsDialog(GtkWindow* parent, Site* site) {
         }
         std::string msg = std::to_string(b.cookies.size()) + " cookies" + (b.userAgent.empty() ? "" : " and the User-Agent") + " imported, saved on OK";
         gtk_label_set_text(GTK_LABEL(importResult), msg.c_str());
+        gtk_widget_set_tooltip_text(importResult, nullptr);
+    };
+    // Straight from an installed browser
+    StringList browserIds, browserLabels;
+    for(auto& p : findBrowserProfiles()) {
+        browserIds.push_back(p.id);
+        browserLabels.push_back(p.label());
+    }
+    if(browserIds.empty()) {
+        browserIds.push_back("");
+        browserLabels.push_back("No browser found");
+    }
+    std::string lastBrowser = app().profile->settings().get("Network/browserProfile");
+    GtkWidget* browserCombo = combo(browserIds, browserLabels, contains(browserIds, lastBrowser) ? lastBrowser : browserIds[0]);
+    gtk_widget_set_tooltip_text(browserCombo, "Firefox and its forks, Chromium, Chrome, Brave, Vivaldi and Edge. Open the site in that browser first.");
+    GtkWidget* importBrowser = button("Import cookies", "document-import-symbolic");
+    gtk_widget_set_sensitive(importBrowser, !browserIds[0].empty());
+    gtk_widget_set_tooltip_text(importBrowser, "Read this site's cookies and the User-Agent from the chosen browser profile");
+    onClicked(importBrowser, [browserCombo, site, apply] {
+        const char* id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(browserCombo));
+        if(!id || !*id) return;
+        app().profile->settings().set("Network/browserProfile", id);
+        apply(readBrowserCookies(id, site->host()));
     });
+    // From an exported file
+    GtkWidget* importSession = button("From file…", "document-open-symbolic");
+    gtk_widget_set_tooltip_text(importSession,
+                                "Load the cookies and User-Agent your browser uses for this site, from a HAR capture "
+                                "(developer tools → Network → Save all as HAR) or a cookies.txt export.");
+    onClicked(importSession, [d, site, apply] {
+        std::string file = chooseFile(GTK_WINDOW(d), "Browser session (HAR capture or cookies.txt)", false, "", "HAR captures and cookies.txt",
+                                      "*.har;*.txt;*.json");
+        if(!file.empty()) apply(readBrowserSession(file, site->host()));
+    });
+    gtk_box_pack_start(GTK_BOX(importRow), browserCombo, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(importRow), importBrowser, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(importRow), importSession, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(importRow), importResult, TRUE, TRUE, 0);
-    gtk_grid_attach(GTK_GRID(net), importRow, 1, 2, 1, 1);
+    // Or sign in inside the program
+    if(loginBrowserAvailable()) {
+        GtkWidget* signIn = button("Sign in…", "web-browser-symbolic");
+        gtk_widget_set_tooltip_text(signIn, "Open the site in a browser window to sign in or pass its Cloudflare check, then use that session");
+        onClicked(signIn, [d, site, apply] { openLoginBrowser(GTK_WINDOW(d), site->baseUrl(), site->host(), apply); });
+        gtk_box_pack_start(GTK_BOX(importRow), signIn, FALSE, FALSE, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(importBox), importRow, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(importBox), importResult, FALSE, FALSE, 0);
+    gridRow(net, 2, "Browser session", importBox, "Use the cookies of a browser where you signed in or passed the site's check");
     GtkWidget* simultaneous = spin(1, 50, (double)s.getInt("download/simultaneous", 10));
     gridRow(net, 3, "Simultaneous requests", simultaneous);
     struct Throttle {
@@ -406,7 +445,11 @@ void siteSettingsDialog(GtkWindow* parent, Site* site) {
 
     gtk_box_pack_start(GTK_BOX(dialogContent(d)), nb, TRUE, TRUE, 0);
     gtk_widget_show_all(d);
-    if(gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) save();
+    for(int i = 0; i < gtk_notebook_get_n_pages(GTK_NOTEBOOK(nb)); i++) {
+        GtkWidget* l = gtk_notebook_get_tab_label(GTK_NOTEBOOK(nb), gtk_notebook_get_nth_page(GTK_NOTEBOOK(nb), i));
+        if(!tab.empty() && GTK_IS_LABEL(l) && toLower(gtk_label_get_text(GTK_LABEL(l))) == toLower(tab)) gtk_notebook_set_current_page(GTK_NOTEBOOK(nb), i);
+    }
+    if(runDialog(GTK_DIALOG(d)) == GTK_RESPONSE_OK) save();
     gtk_widget_destroy(d);
 }
 

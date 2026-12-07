@@ -18,6 +18,7 @@ add_executable(booru-grabber
   sitesdialog.cpp
   settingsdialog.cpp
   dialogs.cpp
+  loginbrowser.cpp
   tray.cpp)
 if(WIN32)
   # No console window, and the icon of the .exe
@@ -35,6 +36,17 @@ if(GST_FOUND)
   message(STATUS "Video playback: GStreamer ${GST_gstreamer-1.0_VERSION}")
 else()
   message(STATUS "Video playback: disabled (GStreamer not found)")
+endif()
+
+if(BOORU_GRABBER_WEBKIT AND NOT WIN32)
+  pkg_check_modules(WEBKIT IMPORTED_TARGET webkit2gtk-4.1)
+endif()
+if(WEBKIT_FOUND)
+  target_link_libraries(booru-grabber PRIVATE PkgConfig::WEBKIT)
+  target_compile_definitions(booru-grabber PRIVATE BG_HAVE_WEBKIT=1)
+  message(STATUS "Sign-in browser window: WebKitGTK ${WEBKIT_VERSION}")
+else()
+  message(STATUS "Sign-in browser window: disabled (WebKitGTK 4.1 not found)")
 endif()
 
 if(BOORU_GRABBER_TRAY)

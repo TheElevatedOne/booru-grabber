@@ -12,6 +12,7 @@
 
 namespace bg {
 
+struct BrowserSession;
 class Profile;
 class Site;
 class Page;
@@ -79,6 +80,8 @@ public:
     // Uses the cookies and User-Agent of the user's browser (HAR capture or cookies.txt) for this site.
     // Returns an error message, or "" on success.
     std::string importBrowserSession(const std::string& file, int* cookieCount = nullptr);
+    // Cookies (and User-Agent) read from a browser, a file or the built-in browser window; "" or an error
+    std::string importSession(const BrowserSession& session, const std::string& from, int* cookieCount = nullptr);
 
     // APIs
     const std::vector<Api*>& apis() const { return m_apis; }

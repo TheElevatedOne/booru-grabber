@@ -211,6 +211,8 @@ Application Options:
   --tags-file                           Save the tags of each downloaded file in a .txt file next to it
   --list-sites                          List the configured sites and their sources
   --import-session=FILE                 Use your browser's cookies and User-Agent for the -s sites (HAR capture or cookies.txt) and exit
+  --import-browser=BROWSER[:PROFILE]    Read the -s sites' cookies straight from an installed browser (see --list-browsers) and exit
+  --list-browsers                       List the browser profiles --import-browser can read
   --profile=DIR                         Keep all settings and data in this directory
   --portable                            Keep settings and data next to the program
   --import-profile=DIR                  Import a profile of the original Qt program and exit
@@ -223,16 +225,27 @@ new search tab. Both programs ship completions for bash, zsh and fish (site name
 ### Signed-in and protected sites
 
 Some sites only show everything, or anything, to a browser that is signed in or has passed a Cloudflare or
-DDoS-Guard check (Sankaku Channel originals, FurAffinity, pawchive). Booru Grabber can use your browser's session
-for such a site:
+DDoS-Guard check (Sankaku Channel originals, FurAffinity, pawchive). Booru Grabber can use a browser session for
+such a site, in **Sites → Settings → Network → Browser session**:
 
-1. Open the site in your browser, sign in if you want to, and browse a page or two.
-2. In the developer tools (<kbd>F12</kbd>) → **Network**, right-click a request → **Save all as HAR**. A
-   cookies.txt export from a browser extension works too, without the User-Agent.
-3. In **Sites → Settings → Network**, click **Import browser session…** and pick the file, or run
-   `booru-grabber-cli -s www.furaffinity.net --import-session ~/Downloads/www.furaffinity.net.har`.
+| Way | How | Works with |
+| --- | --- | --- |
+| **Import cookies** | Open the site in your browser (sign in if you want), pick that browser profile, click **Import cookies** | Linux: Firefox, LibreWolf, Zen, Floorp, Waterfox, Chromium, Chrome, Brave, Vivaldi, Edge. Windows: Firefox and its forks; Chromium-based browsers only if they don't use app-bound encryption (Chrome, Brave and Edge 127+ do) |
+| **Sign in…** | Sign in or pass the check in Booru Grabber's own browser window, then click **Use this session** | Linux builds with WebKitGTK (Arch packages; not the AppImage or Windows) |
+| **From file…** | Developer tools (<kbd>F12</kbd>) → **Network** → right-click → **Save all as HAR**, or a cookies.txt export | Everywhere |
 
-Only the cookies and User-Agent for that site's domain are kept, in the site's settings. A HAR file contains your
+From the command line:
+
+```sh
+booru-grabber-cli --list-browsers
+booru-grabber-cli -s www.furaffinity.net --import-browser firefox          # first Firefox profile
+booru-grabber-cli -s pawchive.pw --import-browser chromium:Default
+booru-grabber-cli -s www.furaffinity.net --import-session ~/Downloads/www.furaffinity.net.har
+```
+
+Only the cookies for that site's domain and the browser's User-Agent are kept, in the site's settings. Chromium's
+cookie key comes from the system keyring (GNOME Keyring, KeePassXC; KWallet isn't supported). The sign-in window
+keeps its own browser profile in the data folder (`webkit/`), so you stay signed in there. A HAR file contains your
 session: keep it private and delete it afterwards. Cloudflare checks that also look at the TLS connection, like
 rule34.xxx's, still refuse Booru Grabber; rule34.xxx and gelbooru.com take your user ID and API key (from the
 site's account options page) in **Sites → Settings → Login** instead.

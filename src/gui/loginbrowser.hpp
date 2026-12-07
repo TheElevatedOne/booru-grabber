@@ -1,0 +1,21 @@
+// A small browser window (WebKitGTK) to sign in to a site or pass its Cloudflare check; its cookies and
+// User-Agent are then used by the site. Only in builds with WebKitGTK (BG_HAVE_WEBKIT, Linux).
+#pragma once
+
+#include <gtk/gtk.h>
+
+#include <functional>
+#include <string>
+
+#include "core/browsersession.hpp"
+
+namespace bg::gui {
+
+bool loginBrowserAvailable();
+// Opens url in the window; done gets the cookies of host's domain when the user clicks "Use this session"
+// (not called when the window is closed)
+// Same as clicking "Use this session" (screenshot tests)
+void useLoginBrowserSession(GtkWindow* window);
+GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std::string& host, std::function<void(BrowserSession)> done);
+
+}  // namespace bg::gui

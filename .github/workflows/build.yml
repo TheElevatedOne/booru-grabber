@@ -26,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm --needed git cmake ninja gtk3 libsoup3 libxml2 sqlite gdk-pixbuf2 nlohmann-json \
-            quickjs-ng typescript gstreamer gst-plugins-base-libs libayatana-appindicator catch2 \
+            quickjs-ng typescript gstreamer gst-plugins-base-libs libayatana-appindicator catch2 nettle libsecret webkit2gtk-4.1 \
             desktop-file-utils appstream
 
       - uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ git curl file pkg-config \
             libgtk-3-dev libsoup-3.0-dev libxml2-dev libsqlite3-dev nlohmann-json3-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libayatana-appindicator3-dev \
-            librsvg2-common nodejs npm
+            librsvg2-common nettle-dev libsecret-1-dev nodejs npm
           sudo npm install -g typescript@5.9.3
 
       - uses: actions/checkout@v4
@@ -115,7 +115,7 @@ jobs:
             toolchain:p cmake:p ninja:p pkgconf:p gtk3:p libsoup3:p glib-networking:p libxml2:p sqlite3:p
             nlohmann-json:p gdk-pixbuf2:p librsvg:p libwebp:p webp-pixbuf-loader:p libavif:p adwaita-icon-theme:p
             hicolor-icon-theme:p gstreamer:p gst-plugins-base:p gst-plugins-good:p gst-plugins-bad:p gst-libav:p
-            catch:p nodejs:p
+            catch:p nettle:p nodejs:p
 
       - uses: actions/checkout@v4
         with:

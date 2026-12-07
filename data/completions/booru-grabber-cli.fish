@@ -42,3 +42,5 @@ complete -c booru-grabber-cli -l profile -x -a '(__fish_complete_directories)' -
 complete -c booru-grabber-cli -l portable -d 'Keep settings and data next to the program'
 complete -c booru-grabber-cli -l import-profile -x -a '(__fish_complete_directories)' -d 'Import a profile of the original Qt program'
 complete -c booru-grabber-cli -l import-session -r -F -d 'Use your browser session (HAR or cookies.txt) for the -s sites'
+complete -c booru-grabber-cli -l import-browser -x -a '(booru-grabber-cli --list-browsers 2>/dev/null | string split -f1 " ")' -d 'Read the -s sites cookies from an installed browser'
+complete -c booru-grabber-cli -l list-browsers -d 'List the browser profiles --import-browser can read'
