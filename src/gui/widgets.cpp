@@ -306,7 +306,110 @@ bool askText(GtkWindow* parent, const std::string& title, const std::string& tex
     return ok;
 }
 
+#ifndef _WIN32
+namespace {
+// GTK 3 sends the starting folder to the file chooser portal only for "Save" dialogs, so pickers open in
+// their recent folders. This asks the portal directly (OpenFile, directory=true, current_folder).
+// Returns false when there is no portal (the caller then uses GTK's own dialog).
+bool portalChooseFolder(GtkWindow* parent, const std::string& title, const std::string& init, std::string& result) {
+    GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+    if(!bus) return false;
+    struct State {
+        GMainLoop* loop = g_main_loop_new(nullptr, FALSE);
+        GDBusConnection* bus;
+        std::string title, init, parentHandle, result;
+        bool ok = false, called = false;
+        guint sub = 0;
+    } st;
+    st.bus = bus;
+    st.title = title;
+    st.init = init;
+
+    auto call = [](State* st) {
+        std::string sender = g_dbus_connection_get_unique_name(st->bus) + 1;  // without ':'
+        for(char& c : sender)
+            if(c == '.') c = '_';
+        std::string token = "bg" + std::to_string(g_random_int());
+        std::string path = "/org/freedesktop/portal/desktop/request/" + sender + "/" + token;
+        st->sub = g_dbus_connection_signal_subscribe(st->bus, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response", path.c_str(),
+                                                     nullptr, G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE, [](GDBusConnection*, const gchar*, const gchar*, const gchar*, const gchar*, GVariant* params, gpointer p) {
+            auto* st = static_cast<State*>(p);
+            guint32 response = 2;
+            GVariant* results = nullptr;
+            g_variant_get(params, "(u@a{sv})", &response, &results);
+            const gchar** uris = nullptr;
+            if(response == 0 && results && g_variant_lookup(results, "uris", "^a&s", &uris) && uris && uris[0]) {
+                gchar* f = g_filename_from_uri(uris[0], nullptr, nullptr);
+                if(f) st->result = f;
+                g_free(f);
+            }
+            g_free(uris);
+            if(results) g_variant_unref(results);
+            st->ok = true;
+            g_main_loop_quit(st->loop);
+        }, st, nullptr);
+        GVariantBuilder opts;
+        g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
+        g_variant_builder_add(&opts, "{sv}", "handle_token", g_variant_new_string(token.c_str()));
+        g_variant_builder_add(&opts, "{sv}", "directory", g_variant_new_boolean(TRUE));
+        g_variant_builder_add(&opts, "{sv}", "modal", g_variant_new_boolean(TRUE));
+        g_variant_builder_add(&opts, "{sv}", "accept_label", g_variant_new_string("_Select"));
+        if(!st->init.empty()) g_variant_builder_add(&opts, "{sv}", "current_folder", g_variant_new_bytestring(st->init.c_str()));
+        g_dbus_connection_call(st->bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser", "OpenFile",
+                               g_variant_new("(ssa{sv})", st->parentHandle.c_str(), st->title.c_str(), &opts), G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, -1,
+                               nullptr, [](GObject* src, GAsyncResult* res, gpointer p) {
+            auto* st = static_cast<State*>(p);
+            GError* err = nullptr;
+            GVariant* v = g_dbus_connection_call_finish(G_DBUS_CONNECTION(src), res, &err);
+            if(v) {
+                g_variant_unref(v);
+                st->called = true;
+                return;
+            }
+            g_error_free(err);  // no portal: fall back
+            g_main_loop_quit(st->loop);
+        }, st);
+    };
+
+    GdkWindow* gw = parent ? gtk_widget_get_window(GTK_WIDGET(parent)) : nullptr;
+    bool exporting = false;
+#ifdef GDK_WINDOWING_WAYLAND
+    if(gw && GDK_IS_WAYLAND_WINDOW(gw)) {
+        exporting = gdk_wayland_window_export_handle(gw, [](GdkWindow*, const char* handle, gpointer p) {
+            auto* st = static_cast<State*>(p);
+            st->parentHandle = std::string("wayland:") + handle;
+            reinterpret_cast<void (*)(State*)>(g_object_get_data(G_OBJECT(st->bus), "bg-portal-call"))(st);
+        }, &st, nullptr);
+    }
+#endif
+    void (*callFn)(State*) = call;
+    g_object_set_data(G_OBJECT(bus), "bg-portal-call", reinterpret_cast<gpointer>(callFn));
+    if(!exporting) callFn(&st);
+    if(parent) gtk_widget_set_sensitive(GTK_WIDGET(parent), FALSE);
+    g_main_loop_run(st.loop);
+    if(parent) gtk_widget_set_sensitive(GTK_WIDGET(parent), TRUE);
+#ifdef GDK_WINDOWING_WAYLAND
+    if(exporting) gdk_wayland_window_unexport_handle(gw);
+#endif
+    if(st.sub) g_dbus_connection_signal_unsubscribe(bus, st.sub);
+    g_object_set_data(G_OBJECT(bus), "bg-portal-call", nullptr);
+    g_main_loop_unref(st.loop);
+    g_object_unref(bus);
+    if(!st.ok) return false;
+    result = st.result;
+    return true;
+}
+}  // namespace
+#endif
+
 std::string chooseFolder(GtkWindow* parent, const std::string& title, const std::string& initial) {
+#ifndef _WIN32
+    {
+        std::string init = expandHome(initial), result;
+        if(!isDir(init)) init.clear();
+        if(portalChooseFolder(parent, title, init, result)) return result;
+    }
+#endif
     GtkFileChooserNative* n = gtk_file_chooser_native_new(title.c_str(), parent, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Select", "_Cancel");
     std::string init = expandHome(initial);
     if(!init.empty() && isDir(init)) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(n), init.c_str());

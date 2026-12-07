@@ -84,6 +84,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Fixed
 
+- File and folder dialogs use the desktop's file chooser portal (KDE, GNOME, Beluga...) instead of GTK's own, and the folder picker starts in the current folder instead of Recent.
 - Window classes (Wayland app_id) follow the app name: `booru-grabber` for the main window, `booru-grabber-batch`, `booru-grabber-viewer`, `booru-grabber-login` and `booru-grabber-dialog` for the others, so window rules can tell them apart.
 - Batch download window: "Follow downloaded files" no longer pulls the list down while you look at other rows. It stops when you scroll away or select rows and starts again when you scroll back to the latest file.
 - Kemono-style sites with tag files or a blacklist turned on: every file failed with "details error" (with nothing in the log), because the post page was loaded for tags these sites don't have.

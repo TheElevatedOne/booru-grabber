@@ -182,6 +182,9 @@ void onStartup(GtkApplication* gtkApp) {
                     rest = rest.substr(0, colon);
                 }
                 if(auto site = app().profile->site(rest)) siteSettingsDialog(g_window->window(), site.get(), tab);
+            } else if(page == "choose-folder") {  // the folder picker, started in the download folder (portal test)
+                std::string f = chooseFolder(g_window->window(), "Choose a folder", app().profile->savePath());
+                log("Chosen folder: " + (f.empty() ? std::string("(none)") : f), LogLevel::Info);
             } else if(page.rfind("login:", 0) == 0) {  // the sign-in browser window for a site
                 if(auto site = app().profile->site(page.substr(6)))
                     if(GtkWindow* w = openLoginBrowser(g_window->window(), site->baseUrl(), site->host(), [site](BrowserSession b) {
@@ -299,6 +302,10 @@ int main(int argc, char** argv) {
         if(n < 0) fprintf(stderr, "booru-grabber: no profile (settings.ini) in %s\n", g_opts.importProfile);
     }
 
+#ifndef _WIN32
+    // File dialogs through the desktop's file chooser portal (GTK 3 does it only inside Flatpak by default)
+    g_setenv("GTK_USE_PORTAL", "1", FALSE);
+#endif
     // Every launch is its own process with its own window
     paths::lockPrimaryInstance();
     GApplicationFlags flags = (GApplicationFlags)(G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE);
