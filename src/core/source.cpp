@@ -229,6 +229,9 @@ std::optional<RawImage> Api::makeImage(const Value& raw, const SiteInfo& site, i
         if(val.isNullish()) continue;
         if(key == "gallery_images") {
             img.galleryImages = val.toJson();
+        } else if(key == "file_url_alternatives") {
+            for(uint32_t i = 0; i < val.length(); i++)
+                if(val.at(i).isString()) img.alternativeUrls.push_back(val.at(i).toString());
         } else if(key == "identity") {
             img.identity = val.toJson();
             if(!img.identity.is_object()) img.identity = nlohmann::json::object();

@@ -83,6 +83,8 @@ interface IImage {
     gallery_count?: number;
     /** Files of a gallery, when the listing already has them (opening it then needs no request). */
     gallery_images?: IImage[];
+    /** Other copies of the file, tried in order when file_url is not found (404). */
+    file_url_alternatives?: string[];
     page_url?: string;
     rating?: string;
     tags?: string[] | ITag[];

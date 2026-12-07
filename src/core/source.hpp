@@ -57,7 +57,8 @@ struct RawImage {
     std::map<std::string, Var> data;  // extra tokens
     TagList tags;
     std::vector<RawMedia> medias;
-    nlohmann::json galleryImages;  // files of a gallery given with it ("gallery_images"), so opening it needs no request
+    nlohmann::json galleryImages;
+    StringList alternativeUrls;  // other copies of the file ("file_url_alternatives"), tried when it is not found  // files of a gallery given with it ("gallery_images"), so opening it needs no request
 };
 
 struct ParsedPage {

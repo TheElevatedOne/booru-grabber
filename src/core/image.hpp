@@ -97,6 +97,7 @@ public:
     bool isGallery() const { return m_isGallery; }
     int galleryCount() const { return m_galleryCount; }
     const nlohmann::json& galleryImages() const { return m_galleryImages; }  // files given with the listing, or null
+    const StringList& alternativeUrls() const { return m_alternativeUrls; }
     bool isVideo() const;
     std::string isAnimated() const;  // "gif", "apng" or ""
     bool hasTag(const std::string& tag) const;
@@ -162,6 +163,7 @@ private:
     std::vector<Pool> m_pools;
     bool m_isGallery = false;
     nlohmann::json m_galleryImages;
+    StringList m_alternativeUrls;
     int m_galleryCount = -1, m_position = 0;
     std::map<SizeType, std::shared_ptr<ImageSize>> m_sizes;
     std::vector<std::shared_ptr<ImageSize>> m_allSizes;

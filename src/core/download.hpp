@@ -65,7 +65,8 @@ private:
     const Blacklist* m_blacklist = nullptr;
     std::string m_url, m_temporaryPath;
     bool m_tryingSample = false, m_tryingThumbnail = false, m_running = false;
-    int m_notFoundRetries = 0;
+    int m_notFoundRetries = 0, m_rateLimitRetries = 0;
+    size_t m_alternative = 0;  // next of the image's alternative URLs to try
     int m_retries = 0;
     std::shared_ptr<net::Reply> m_reply;
     Done m_done;

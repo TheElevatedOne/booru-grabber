@@ -254,6 +254,14 @@ void ImageDownloader::onResponse(const net::Response& r) {
         removeFile(m_temporaryPath);
         Settings& s = m_profile->settings();
         Site* site = m_image->site();
+        // Another copy of the file (pawchive: the kemono/coomer archive it was copied from)
+        const StringList& alts = m_image->alternativeUrls();
+        if(m_size == SizeType::Full && !m_tryingSample && !m_tryingThumbnail && m_alternative < alts.size()) {
+            m_url = alts[m_alternative++];
+            log("Image not found. New try with another copy (" + m_url + ")...", LogLevel::Info);
+            loadImage();
+            return;
+        }
         // Some servers answer 404 while they rate limit (pawchive): wait, slow the whole site down and try again
         int maxNotFound = site ? (int)site->settings().getInt("download/retry_not_found", 0) : 0;
         if(m_notFoundRetries < maxNotFound) {
@@ -303,12 +311,22 @@ void ImageDownloader::onResponse(const net::Response& r) {
             finish(makeResult(m_paths, SaveResult::Error));
             return;
         }
-        if((r.status == 429 || r.status == 503 || r.status == 509) && m_retries < 5) {
-            m_retries++;
-            log("Rate limit reached (" + std::to_string(r.status) + ") for `" + m_url + "`. New try.", LogLevel::Warning);
-            if(Site* site = m_image->site()) site->pauseDownloads(30000);
-            loadImage(true);
-            return;
+        // Rate limit: wait what the server asks (Retry-After) or 20 s doubling up to 5 min, with all of the site's downloads.
+        // Never replaced by the thumbnail: the file is there, the server only wants a break.
+        if(r.status == 429 || r.status == 503 || r.status == 509) {
+            Site* site = m_image->site();
+            int maxTries = site ? (int)site->settings().getInt("download/retry_rate_limit", 8) : 8;
+            if(m_rateLimitRetries < maxTries) {
+                m_rateLimitRetries++;
+                long long after = toInt(r.header("retry-after"), -1);
+                unsigned delay = after > 0 && after <= 3600 ? (unsigned)after : (unsigned)std::min(300, 20 << std::min(m_rateLimitRetries - 1, 4));
+                if(site) site->pauseDownloads((int)delay * 1000);
+                log("Rate limit reached (HTTP " + std::to_string(r.status) + ") for `" + m_url + "`. New try in " + std::to_string(delay) + " s (" +
+                        std::to_string(m_rateLimitRetries) + "/" + std::to_string(maxTries) + "); the site's other downloads wait too.",
+                    LogLevel::Warning);
+                retryLater(delay);
+                return;
+            }
         }
         // Dropped connections, timeouts and server errors are usually temporary: try again a few times, waiting longer each time
         bool transient = r.code == net::Error::Timeout || r.code == net::Error::Connection ||

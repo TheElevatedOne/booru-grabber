@@ -38,6 +38,22 @@ function fileUrlOf(f: any): string | undefined {
     return (f.server ? String(f.server).replace(/\/$/, "") + rel : rel) + query;
 }
 
+// pawchive copies its files from kemono.cr / coomer.st: a file it has not copied yet (404) may still be there.
+// The archives use the plain hash layout and redirect to their own file server.
+function mirrorsOf(f: any, service: string): string[] | undefined {
+    const path: string | undefined = f?.path;
+    if (!path || !f.server || String(f.server).indexOf("pawchive") === -1) {
+        return undefined;
+    }
+    const name = path.substring(path.lastIndexOf("/") + 1);
+    if (!/^[0-9a-f]{64}\./i.test(name)) {
+        return undefined;
+    }
+    const host = ["onlyfans", "fansly", "candfans"].indexOf(service) !== -1 ? "coomer.st" : "kemono.cr";
+    const query = f.name ? "?f=" + encodeURIComponent(String(f.name)) : "";
+    return [`https://${host}/data/${name.substring(0, 2)}/${name.substring(2, 4)}/${name}${query}`];
+}
+
 // Thumbnails always use the plain hash layout: /thumbnail/data/e0/48/e048….jpg, on the img. server
 function thumbnailOf(f: any): string | undefined {
     const path: string | undefined = f?.path;
@@ -85,6 +101,7 @@ function parsePost(post: any, attachments?: any[]): IImage {
         name: post["title"] || fileName(first),
         created_at: post["published"] || post["added"],
         file_url: fileUrlOf(first),
+        file_url_alternatives: mirrorsOf(first, post["service"]),
         preview_url: thumbnailOf(first),
     } as any;
     if (files.length > 1) {
@@ -105,6 +122,7 @@ function expandFiles(base: IImage, files: any[]): IImage[] {
             gallery_images: undefined,
             name: (base.name || "") + (i > 0 ? " " + (i + 1) : ""),
             file_url: fileUrlOf(f),
+            file_url_alternatives: mirrorsOf(f, (base as any).identity?.service),
             preview_url: thumbnailOf(f),
         } as any;
     });
