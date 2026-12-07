@@ -13,6 +13,8 @@ public:
     // Opens the window (or brings it back) when downloads start
     static void open(GtkWindow* parent);
     static GtkWindow* window();  // nullptr until opened
+    // Closes it for good; before the download queue is freed at exit
+    static void destroy();
     ~BatchWindow();
 
 private:

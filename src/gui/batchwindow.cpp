@@ -33,6 +33,8 @@ void BatchWindow::open(GtkWindow* parent) {
     g_batch->updateButtons();
 }
 
+void BatchWindow::destroy() { g_batch.reset(); }
+
 GtkWindow* BatchWindow::window() { return g_batch ? GTK_WINDOW(g_batch->m_window) : nullptr; }
 
 BatchWindow::BatchWindow(GtkWindow* parent) {
@@ -148,6 +150,8 @@ BatchWindow::BatchWindow(GtkWindow* parent) {
 
 BatchWindow::~BatchWindow() {
     DownloadQueue* q = app().queue;
+    if(m_window) gtk_widget_destroy(m_window);
+    if(!q) return;
     for(auto& [which, id] : m_connections) {
         switch(which) {
             case 0: q->imageProgress.disconnect(id); break;

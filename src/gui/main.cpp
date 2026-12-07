@@ -248,6 +248,7 @@ int onCommandLine(GApplication*, GApplicationCommandLine* cmd) {
 void shutdownAll() {
     if(g_monitoring) g_monitoring->stop();
     removeTray();
+    BatchWindow::destroy();
     g_window.reset();
     app().window = nullptr;
     if(g_queue && paths::primaryInstance()) g_queue->save();
