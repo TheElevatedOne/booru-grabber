@@ -141,6 +141,10 @@ std::string urlHost(const std::string& url);
 std::string urlPath(const std::string& url);
 std::string urlQuery(const std::string& url);
 std::string urlFileName(const std::string& url);
+// "a.jpeg.jpg", "a.png.png", "a.txt.jpg" → "a.jpg": file extensions left before the last one are removed
+std::string removeInnerExtensions(const std::string& name);
+// "a.png.png" → "a": the name without all its trailing file extensions
+std::string stripFileExtensions(const std::string& name);
 std::string urlResolve(const std::string& base, const std::string& relative);
 std::string urlSetScheme(const std::string& url, const std::string& scheme);
 std::string urlQueryValue(const std::string& url, const std::string& key);

@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
+#include <cctype>
 #include <cstring>
+#include <set>
 #include <fstream>
 
 #include "html-entities.h"
@@ -878,6 +880,30 @@ std::string urlQuery(const std::string& url) {
     std::string r = g_uri_get_query(u) ? g_uri_get_query(u) : "";
     g_uri_unref(u);
     return r;
+}
+
+static bool knownFileExtension(std::string e) {
+    static const std::set<std::string> known{"jpg",  "jpeg", "jpe", "jfif", "png", "apng", "gif", "webp", "avif", "jxl",  "heic", "heif", "bmp",  "tif",
+                                             "tiff", "svg",  "psd", "clip", "kra", "xcf",  "sai", "txt",  "mp4",  "m4v", "webm", "mkv",  "mov",  "avi",
+                                             "wmv",  "flv",  "mp3", "ogg",  "wav", "flac", "zip", "rar",  "7z",   "pdf"};
+    for(char& c : e) c = (char)std::tolower((unsigned char)c);
+    return known.count(e) > 0;
+}
+
+std::string stripFileExtensions(const std::string& name) {
+    std::string n = name;
+    for(size_t dot; (dot = n.rfind('.')) != std::string::npos && dot > 0 && knownFileExtension(n.substr(dot + 1));) n.erase(dot);
+    return n;
+}
+
+std::string removeInnerExtensions(const std::string& name) {
+    size_t slash = name.rfind('/');
+    size_t start = slash == std::string::npos ? 0 : slash + 1;
+    size_t last = name.rfind('.');
+    if(last == std::string::npos || last <= start) return name;
+    std::string base = name.substr(start, last - start), stripped = stripFileExtensions(base);
+    if(stripped.empty() || stripped == base) return name;
+    return name.substr(0, start) + stripped + name.substr(last);
 }
 
 std::string urlFileName(const std::string& url) {

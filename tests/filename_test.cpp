@@ -116,3 +116,14 @@ TEST_CASE("Linux filename limits") {
     REQUIRE(endsWith(fixed, ".jpg"));
     REQUIRE(fixFilename("dir/file.png", "/base") == "dir/file.png");
 }
+
+TEST_CASE("Doubled file extensions") {
+    REQUIRE(removeInnerExtensions("a.jpeg.jpg") == "a.jpg");
+    REQUIRE(removeInnerExtensions("dir.png/a.png.png") == "dir.png/a.png");
+    REQUIRE(removeInnerExtensions("a.txt.jpg") == "a.jpg");
+    REQUIRE(removeInnerExtensions("a.PNG.jpg.jpg") == "a.jpg");
+    REQUIRE(removeInnerExtensions("v1.2.png") == "v1.2.png");
+    REQUIRE(removeInnerExtensions(".png.jpg") == ".png.jpg");
+    REQUIRE(stripFileExtensions("WIP 2.png") == "WIP 2");
+    REQUIRE(stripFileExtensions("ver.1.0") == "ver.1.0");
+}

@@ -18,6 +18,13 @@ class Profile;
 class Site;
 class Blacklist;
 
+// File types that can be skipped as a group (settings Save/skip_<id>)
+struct FileTypeGroup {
+    std::string id, label;
+    std::vector<std::string> extensions;
+};
+const std::vector<FileTypeGroup>& fileTypeGroups();
+
 struct ImageSaveResult {
     std::string path;
     SizeType size = SizeType::Full;

@@ -7,6 +7,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- **Settings → Saving → File types**: skip GIFs, videos, art program files (PSD, CLIP, KRA, XCF, SAI...), archives, audio or documents with one tick each, besides your own list of extensions.
 - Right-click menus in the batch download window (copy link / page link / file path, open in the browser, open the file or its folder), the Downloads tab lists (start, edit, reset, remove, copy, open folder) and the Monitors tab. The Menu key opens them too.
 - Browser sessions without exporting files: **Sites → Settings → Network → Import cookies** reads a site's cookies and the User-Agent straight from Firefox (and forks) or Chromium, Chrome, Brave, Vivaldi and Edge (Linux; on Windows only Firefox and browsers without app-bound encryption). **Sign in…** opens the site in a built-in browser window (WebKitGTK, Linux) and uses its session. CLI: `--import-browser=BROWSER[:PROFILE]`, `--list-browsers`.
 - pawchive pacing, from what [Pawchive-Downloader](https://github.com/whyamihere773/Pawchive-Downloader) learned about the site: one file every 2.5 s across all its servers, 3 at once. Rate limits (HTTP 429/503) wait the server's `Retry-After` (or 20 s doubling up to 5 min), pause the whole site and never fall back to the thumbnail (site setting `download/retry_rate_limit`, 8 tries). A file pawchive hasn't copied yet (404) is fetched from the kemono.cr / coomer.st archive it came from, then tried twice more, then saved as its thumbnail. Sources can list other copies of a file as `file_url_alternatives`.
@@ -84,6 +85,8 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Fixed
 
+- Doubled extensions in filenames (`a.jpeg.jpg`, `a.png.png`, `a.txt.jpg`) become one, and `%filename%` no longer keeps the original name's extensions.
+- pawchive: when the kemono/coomer archive copy of a missing file can't be reached (its file servers time out on some networks), it is given up at once and not tried again for other files, instead of three network retries per file.
 - File and folder dialogs use the desktop's file chooser portal (KDE, GNOME, Beluga...) instead of GTK's own, and the folder picker starts in the current folder instead of Recent.
 - Window classes (Wayland app_id) follow the app name: `booru-grabber` for the main window, `booru-grabber-batch`, `booru-grabber-viewer`, `booru-grabber-login` and `booru-grabber-dialog` for the others, so window rules can tell them apart.
 - Batch download window: "Follow downloaded files" no longer pulls the list down while you look at other rows. It stops when you scroll away or select rows and starts again when you scroll back to the latest file.

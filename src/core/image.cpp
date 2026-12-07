@@ -636,7 +636,7 @@ TokenMap Image::generateTokens() const {
 
     std::string fileName = urlFileName(url());
     size_t dot = fileName.rfind('.');
-    t["filename"] = Token(Var(urlDecode(dot == std::string::npos ? std::string() : fileName.substr(0, dot))));
+    t["filename"] = Token(Var(urlDecode(dot == std::string::npos ? std::string() : stripFileExtensions(fileName.substr(0, dot)))));
     t["website"] = Token(Var(m_site ? m_site->url() : std::string()));
     t["websitename"] = Token(Var(m_site ? m_site->name() : std::string()));
     t["md5"] = Token(Var(md5()));

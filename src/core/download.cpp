@@ -3,6 +3,7 @@
 #include <gdk-pixbuf/gdk-pixbuf.h>
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 
 #include "core/logger.hpp"
@@ -59,11 +60,26 @@ int ImageDownloader::needExactTags() const {
     return need;
 }
 
-// File types the user chose not to download (Save/skipExtensions: "mp4 gif webm")
+// File types the user chose not to download: groups (Save/skip_<group>) and extensions (Save/skipExtensions: "mp4 gif webm")
+const std::vector<FileTypeGroup>& fileTypeGroups() {
+    static const std::vector<FileTypeGroup> groups{
+        {"gif", "GIFs", {"gif"}},
+        {"video", "Videos", {"mp4", "m4v", "webm", "mkv", "mov", "avi", "wmv", "flv", "mpg", "mpeg"}},
+        {"source", "Art program files (PSD, CLIP, KRA, XCF, SAI...)", {"psd", "psb", "clip", "kra", "xcf", "sai", "sai2", "mdp", "ai", "blend", "fla"}},
+        {"archive", "Archives (ZIP, RAR, 7Z)", {"zip", "rar", "7z", "tar", "gz"}},
+        {"audio", "Audio", {"mp3", "ogg", "wav", "flac", "m4a", "opus"}},
+        {"document", "Documents (PDF, TXT...)", {"pdf", "txt", "doc", "docx", "rtf", "epub"}},
+    };
+    return groups;
+}
+
 static bool skippedExtension(Profile* profile, const std::string& ext) {
     if(ext.empty()) return false;
     std::string e = toLower(ext) == "jpeg" ? "jpg" : toLower(ext);
-    for(auto& x : splitAny(toLower(profile->settings().get("Save/skipExtensions")), " ,;", true)) {
+    const Settings& s = profile->settings();
+    for(auto& g : fileTypeGroups())
+        if(s.getBool("Save/skip_" + g.id, false) && std::find(g.extensions.begin(), g.extensions.end(), e) != g.extensions.end()) return true;
+    for(auto& x : splitAny(toLower(s.get("Save/skipExtensions")), " ,;", true)) {
         std::string t = trim(x);
         if(!t.empty() && t[0] == '.') t = t.substr(1);
         if(t == "jpeg") t = "jpg";
@@ -249,14 +265,33 @@ void ImageDownloader::retryLater(unsigned seconds) {
     }, weak, [](gpointer p) { delete static_cast<std::weak_ptr<ImageDownloader>*>(p); });
 }
 
+// Hosts of other copies that could not be reached in this session (kemono's file servers time out on some networks)
+static std::set<std::string>& unreachableCopyHosts() {
+    static std::set<std::string> hosts;
+    return hosts;
+}
+
 void ImageDownloader::onResponse(const net::Response& r) {
     if(r.code == net::Error::Canceled) return;
+    // Another copy that can't be reached: no network retries, carry on as if it were missing too
+    if(m_alternative > 0 && m_url != m_image->url(SizeType::Full) &&
+       (r.code == net::Error::Timeout || r.code == net::Error::Connection)) {
+        unreachableCopyHosts().insert(urlHost(m_url));
+        log("The other copy `" + m_url + "` cannot be reached (" + r.error + "); not trying that server again.", LogLevel::Warning);
+        m_url = m_image->url(SizeType::Full);
+        net::Response missing = r;
+        missing.code = net::Error::NotFound;
+        missing.status = 404;
+        onResponse(missing);
+        return;
+    }
     if(r.code == net::Error::NotFound) {
         removeFile(m_temporaryPath);
         Settings& s = m_profile->settings();
         Site* site = m_image->site();
         // Another copy of the file (pawchive: the kemono/coomer archive it was copied from)
         const StringList& alts = m_image->alternativeUrls();
+        while(m_alternative < alts.size() && unreachableCopyHosts().count(urlHost(alts[m_alternative]))) m_alternative++;
         if(m_size == SizeType::Full && !m_tryingSample && !m_tryingThumbnail && m_alternative < alts.size()) {
             m_url = alts[m_alternative++];
             log("Image not found. New try with another copy (" + m_url + ")...", LogLevel::Info);

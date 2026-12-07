@@ -756,6 +756,7 @@ StringList Filename::path(TokenMap tokens, const Settings* settings, std::string
         if(flags & Fix) {
             static const Regex rxTrimDirs(" */ *");
             fn = rxTrimDirs.replace(trim(fn), "/");
+            fn = removeInnerExtensions(fn);
             int limit = (flags & CapLength) && settings ? (int)settings->getInt("Save/limit", 0) : 0;
             fn = fixFilename(fn, folder, limit);
         }

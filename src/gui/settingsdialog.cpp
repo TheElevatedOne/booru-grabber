@@ -2,6 +2,7 @@
 
 #include <tuple>
 
+#include "core/download.hpp"
 #include "core/filename.hpp"
 #include "core/net.hpp"
 #include "core/profile.hpp"
@@ -211,7 +212,11 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     b.boolean("Save/downloadoriginals", "Download originals (not samples)", true);
     b.boolean("Save/samplefallback", "Use the sample when the original is missing", true);
     b.boolean("Save/thumbnailfallback", "Save the thumbnail when the original and sample are missing", false);
-    b.text("Save/skipExtensions", "Don't download these file types", "", "Extensions separated by spaces or commas, e.g. \"mp4 webm gif\"");
+    b.header("File types");
+    b.note("Files of the types ticked here are not downloaded (they show as \"blacklisted\" in the batch window).");
+    for(auto& g : fileTypeGroups()) b.boolean("Save/skip_" + g.id, "Skip " + g.label, false, "." + join(g.extensions, " ."));
+    b.text("Save/skipExtensions", "Also skip these extensions", "", "Extensions separated by spaces or commas, e.g. \"bmp tiff\"");
+    b.header("Downloading");
     b.integer("Save/networkRetries", "Retries after a network error", 3, 0, 20, "Timeouts, dropped connections and server errors (HTTP 5xx) are tried again after 5, 10, 15... seconds");
     b.integer("Save/simultaneous", "Simultaneous downloads", 1, 1, 10);
     b.boolean("Save/keepDate", "Set the file date to the upload date", true);
