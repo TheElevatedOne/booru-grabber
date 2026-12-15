@@ -28,8 +28,8 @@ MainWindow::MainWindow(GtkApplication* gtkApp) {
     gtk_window_set_icon_name(GTK_WINDOW(m_window), "booru-grabber");
     gtk_window_set_default_size(GTK_WINDOW(m_window), (int)s.getInt("Main/width", 1280), (int)s.getInt("Main/height", 820));
     if(s.getBool("Main/maximized", false)) gtk_window_maximize(GTK_WINDOW(m_window));
-    on<gboolean, GtkWidget*, GdkEvent*>(m_window, "delete-event", [this](GtkWidget*, GdkEvent*) -> gboolean { return onDelete(); });
-    onKeyPress(m_window, [this](GdkEventKey* e) { return onKey(e); });
+    onCloseRequest(m_window, [this] { return onDelete(); });
+    onKeyPress(m_window, [this](const Key& e) { return onKey(e); });
 
     GtkWidget* root = vbox(0);
     buildMenu(root);
@@ -41,7 +41,7 @@ MainWindow::MainWindow(GtkApplication* gtkApp) {
     m_notebook = gtk_notebook_new();
     gtk_notebook_set_scrollable(GTK_NOTEBOOK(m_notebook), TRUE);
     GtkWidget* newTab = iconButton("tab-new-symbolic", "New tab (Ctrl+T)");
-    gtk_button_set_relief(GTK_BUTTON(newTab), GTK_RELIEF_NONE);
+    gtk_button_set_has_frame(GTK_BUTTON(newTab), FALSE);
     onClicked(newTab, [this] { addSearchTab({}, {}, true, nullptr, false); });
     gtk_widget_show(newTab);
     gtk_notebook_set_action_widget(GTK_NOTEBOOK(m_notebook), newTab, GTK_PACK_END);
@@ -106,12 +106,23 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::buildMenu(GtkWidget* box) {
-    GtkWidget* bar = gtk_menu_bar_new();
+    // A row of menu buttons, each opening its menu in a popover
+    GtkWidget* bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    addClass(bar, "bg-menubar");
     auto top = [&](const char* name) {
-        GtkWidget* item = gtk_menu_item_new_with_mnemonic(name);
-        GtkWidget* menu = gtk_menu_new();
-        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
-        gtk_menu_shell_append(GTK_MENU_SHELL(bar), item);
+        GtkWidget* item = gtk_menu_button_new();
+        gtk_menu_button_set_label(GTK_MENU_BUTTON(item), name);
+        gtk_menu_button_set_use_underline(GTK_MENU_BUTTON(item), TRUE);
+        gtk_menu_button_set_always_show_arrow(GTK_MENU_BUTTON(item), FALSE);
+        gtk_menu_button_set_has_frame(GTK_MENU_BUTTON(item), FALSE);
+        GtkWidget* menu = newMenu();
+        GtkWidget* pop = gtk_popover_new();
+        gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+        addClass(pop, "bg-menu");
+        gtk_popover_set_child(GTK_POPOVER(pop), menu);
+        gtk_widget_set_halign(pop, GTK_ALIGN_START);
+        gtk_menu_button_set_popover(GTK_MENU_BUTTON(item), pop);
+        gtk_box_append(GTK_BOX(bar), item);
         return menu;
     };
     GtkWidget* file = top("_File");
@@ -199,7 +210,7 @@ void MainWindow::buildSidebar() {
     m_wikiLabel = label("");
     gtk_label_set_line_wrap(GTK_LABEL(m_wikiLabel), TRUE);
     // Long words and URLs break too, otherwise they set the minimum width of the whole sidebar
-    gtk_label_set_line_wrap_mode(GTK_LABEL(m_wikiLabel), PANGO_WRAP_WORD_CHAR);
+    gtk_label_set_wrap_mode(GTK_LABEL(m_wikiLabel), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_selectable(GTK_LABEL(m_wikiLabel), TRUE);
     gtk_widget_set_valign(m_wikiLabel, GTK_ALIGN_START);
     gtk_widget_set_margin_start(m_wikiLabel, 8);
@@ -220,8 +231,8 @@ void MainWindow::buildSidebar() {
     m_destFolder = entry(app().profile->savePath());
     m_destName = entry(s.get("Save/filename", "%md5%.%ext%"));
     gtk_widget_set_hexpand(m_destFolder, TRUE);
-    gtk_entry_set_width_chars(GTK_ENTRY(m_destFolder), 4);
-    gtk_entry_set_width_chars(GTK_ENTRY(m_destName), 4);
+    gtk_editable_set_width_chars(GTK_EDITABLE(m_destFolder), 4);
+    gtk_editable_set_width_chars(GTK_EDITABLE(m_destName), 4);
     GtkWidget* folderRow = hbox(4);
     gtk_box_pack_start(GTK_BOX(folderRow), m_destFolder, TRUE, TRUE, 0);
     GtkWidget* browse = iconButton("folder-open-symbolic", "Choose a folder");
@@ -279,15 +290,15 @@ static void clearList(GtkWidget* list) {
 static void addTagRow(MainWindow* w, GtkWidget* list, const std::string& tag, const std::string& markup, const std::string& tooltip = "") {
     GtkWidget* l = label(markup, 0, true);
     gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
-    GtkWidget* ev = gtk_event_box_new();
+    GtkWidget* ev = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(GTK_CONTAINER(ev), l);
     if(!tooltip.empty()) gtk_widget_set_tooltip_text(ev, tooltip.c_str());
-    onButtonPress(ev, [w, tag](GdkEventButton* e) {
-        if(e->type != GDK_BUTTON_PRESS) return false;
-        bool ctrl = e->state & GDK_CONTROL_MASK;
-        if(e->button == 1) w->openSearch(tag, ctrl, w->currentSearchTab());
-        if(e->button == 2) w->openSearch(tag, true);
-        if(e->button == 3) w->tagMenu(tag, (GdkEvent*)e, w->currentSearchTab());
+    onButtonPress(ev, [w, tag, ev](const Click& e) {
+        if(e.n != 1) return false;
+        bool ctrl = e.state & GDK_CONTROL_MASK;
+        if(e.button == 1) w->openSearch(tag, ctrl, w->currentSearchTab());
+        if(e.button == 2) w->openSearch(tag, true);
+        if(e.button == 3) w->tagMenu(tag, ev, e.x, e.y, w->currentSearchTab());
         return true;
     });
     gtk_list_box_insert(GTK_LIST_BOX(list), ev, -1);
@@ -421,9 +432,9 @@ void MainWindow::openSearch(const std::string& tags, bool newTab, SearchTab* fro
     gtk_notebook_set_current_page(GTK_NOTEBOOK(m_notebook), gtk_notebook_page_num(GTK_NOTEBOOK(m_notebook), from->widget()));
 }
 
-void MainWindow::tagMenu(const std::string& tag, GdkEvent* event, SearchTab* from) {
+void MainWindow::tagMenu(const std::string& tag, GtkWidget* at, double x, double y, SearchTab* from) {
     Profile* p = app().profile;
-    GtkWidget* menu = gtk_menu_new();
+    GtkWidget* menu = newMenu();
     menuItem(menu, "Open in a _new tab", [this, tag, from] { openSearch(tag, true, from); });
     if(from) {
         menuItem(menu, "_Add to the search", [from, tag] {
@@ -469,7 +480,7 @@ void MainWindow::tagMenu(const std::string& tag, GdkEvent* event, SearchTab* fro
     });
     menuSeparator(menu);
     menuItem(menu, "_Copy", [tag] { copyToClipboard(tag); });
-    popupMenu(menu, event);
+    popupMenu(menu, at, x, y);
 }
 
 void MainWindow::addImageToDownloads(const ImagePtr& img) {
@@ -529,10 +540,10 @@ void MainWindow::reloadSites() {
 
 // ---- keyboard, closing, session ------------------------------------------------------------
 
-bool MainWindow::onKey(GdkEventKey* e) {
-    bool ctrl = e->state & GDK_CONTROL_MASK, shift = e->state & GDK_SHIFT_MASK;
+bool MainWindow::onKey(const Key& e) {
+    bool ctrl = e.state & GDK_CONTROL_MASK, shift = e.state & GDK_SHIFT_MASK;
     SearchTab* tab = currentSearchTab();
-    if(ctrl && (e->keyval == GDK_KEY_t || e->keyval == GDK_KEY_T)) {
+    if(ctrl && (e.keyval == GDK_KEY_t || e.keyval == GDK_KEY_T)) {
         if(shift && !m_closedTabs.empty()) {
             nlohmann::json j = m_closedTabs.back();
             m_closedTabs.pop_back();
@@ -542,35 +553,35 @@ bool MainWindow::onKey(GdkEventKey* e) {
         }
         return true;
     }
-    if(ctrl && e->keyval == GDK_KEY_w) {
+    if(ctrl && e.keyval == GDK_KEY_w) {
         if(tab) closeTab(tab);
         return true;
     }
-    if(ctrl && e->keyval == GDK_KEY_q) {
+    if(ctrl && e.keyval == GDK_KEY_q) {
         requestQuit();
         return true;
     }
-    if(ctrl && e->keyval == GDK_KEY_p) {
+    if(ctrl && e.keyval == GDK_KEY_p) {
         settingsDialog(window());
         return true;
     }
-    if(ctrl && e->keyval == GDK_KEY_l && tab) {
+    if(ctrl && e.keyval == GDK_KEY_l && tab) {
         tab->focusSearch();
         return true;
     }
-    if(e->keyval == GDK_KEY_F5 && tab) {
+    if(e.keyval == GDK_KEY_F5 && tab) {
         tab->search(tab->page());
         return true;
     }
-    if(e->keyval == GDK_KEY_F9) {
+    if(e.keyval == GDK_KEY_F9) {
         gtk_widget_set_visible(m_sidebar, !gtk_widget_get_visible(m_sidebar));
         return true;
     }
-    if(ctrl && (e->keyval == GDK_KEY_Page_Down || e->keyval == GDK_KEY_Tab)) {
+    if(ctrl && (e.keyval == GDK_KEY_Page_Down || e.keyval == GDK_KEY_Tab)) {
         gtk_notebook_next_page(GTK_NOTEBOOK(m_notebook));
         return true;
     }
-    if(ctrl && (e->keyval == GDK_KEY_Page_Up || e->keyval == GDK_KEY_ISO_Left_Tab)) {
+    if(ctrl && (e.keyval == GDK_KEY_Page_Up || e.keyval == GDK_KEY_ISO_Left_Tab)) {
         gtk_notebook_prev_page(GTK_NOTEBOOK(m_notebook));
         return true;
     }
@@ -595,7 +606,7 @@ void MainWindow::requestQuit() {
     m_quitting = true;
     saveSession();
     int w = 0, h = 0;
-    gtk_window_get_size(GTK_WINDOW(m_window), &w, &h);
+    gtk_window_get_default_size(GTK_WINDOW(m_window), &w, &h);
     bool maximized = gtk_window_is_maximized(GTK_WINDOW(m_window));
     if(!maximized) {
         s.setInt("Main/width", w);

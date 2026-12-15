@@ -120,7 +120,7 @@ void SearchTab::build() {
     m_postFilterEntry = entry("", "Post-filter");
     gtk_widget_set_tooltip_text(m_postFilterEntry,
                                 "Filters applied to the results after loading, e.g. \"width:>=1920 -rating:explicit score:>10\"");
-    gtk_entry_set_width_chars(GTK_ENTRY(m_postFilterEntry), 18);
+    gtk_editable_set_width_chars(GTK_EDITABLE(m_postFilterEntry), 18);
     onActivate(m_postFilterEntry, [this] { search(1); });
     gtk_box_pack_start(GTK_BOX(bar), m_postFilterEntry, FALSE, FALSE, 0);
     GtkWidget* go = button("_Search", "system-search-symbolic");
@@ -143,7 +143,7 @@ void SearchTab::build() {
     m_prevBtn = iconButton("go-previous-symbolic", "Previous page");
     m_pageSpin = spin(1, 100000, 1);
     gtk_widget_set_tooltip_text(m_pageSpin, "Page");
-    gtk_entry_set_width_chars(GTK_ENTRY(m_pageSpin), 3);
+    gtk_editable_set_width_chars(GTK_EDITABLE(m_pageSpin), 3);
     m_nextBtn = iconButton("go-next-symbolic", "Next page");
     m_lastBtn = iconButton("go-last-symbolic", "Last page");
     onClicked(m_firstBtn, [this] { navigate(1); });
@@ -158,11 +158,11 @@ void SearchTab::build() {
     gtk_box_pack_start(GTK_BOX(bottom), gtk_separator_new(GTK_ORIENTATION_VERTICAL), FALSE, FALSE, 4);
     m_perPageSpin = spin(1, 1000, (double)profile->settings().getInt("limit", 20));
     gtk_widget_set_tooltip_text(m_perPageSpin, "Images per page");
-    gtk_entry_set_width_chars(GTK_ENTRY(m_perPageSpin), 3);
+    gtk_editable_set_width_chars(GTK_EDITABLE(m_perPageSpin), 3);
     gtk_box_pack_start(GTK_BOX(bottom), m_perPageSpin, FALSE, FALSE, 0);
     m_mergeCheck = gtk_check_button_new_with_label("Merge");
     gtk_widget_set_tooltip_text(m_mergeCheck, "Show the results of all selected sites in one grid, without duplicates");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_mergeCheck), profile->settings().getBool("mergeresults", false));
+    setToggleActive(m_mergeCheck, profile->settings().getBool("mergeresults", false));
     onToggled(m_mergeCheck, [this] { rebuildGrid(); });
     gtk_box_pack_start(GTK_BOX(bottom), m_mergeCheck, FALSE, FALSE, 4);
     m_spinner = gtk_spinner_new();
@@ -207,17 +207,17 @@ void SearchTab::build() {
     // Tab label
     m_tabLabel = hbox(4);
     m_titleLabel = label(m_gallery ? "Gallery" : "Search");
-    GtkWidget* close = gtk_button_new_from_icon_name("window-close-symbolic", GTK_ICON_SIZE_MENU);
-    gtk_button_set_relief(GTK_BUTTON(close), GTK_RELIEF_NONE);
+    GtkWidget* close = gtk_button_new_from_icon_name("window-close-symbolic");
+    gtk_button_set_has_frame(GTK_BUTTON(close), FALSE);
     gtk_widget_set_tooltip_text(close, "Close tab");
     onClicked(close, [this] {
         if(onClose) onClose();
     });
     // Middle click on the tab closes it too
-    GtkWidget* evbox = gtk_event_box_new();
+    GtkWidget* evbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(GTK_CONTAINER(evbox), m_titleLabel);
-    onButtonPress(evbox, [this](GdkEventButton* e) {
-        if(e->button == 2 && onClose) {
+    onButtonPress(evbox, [this](const Click& e) {
+        if(e.button == 2 && onClose) {
             onClose();
             return true;
         }
@@ -431,7 +431,7 @@ static GtkWidget* newFlowBox() {
 void SearchTab::rebuildGrid() {
     Profile* profile = app().profile;
     bool hideBlacklisted = profile->settings().getBool("hideblacklisted", false);
-    bool merge = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_mergeCheck));
+    bool merge = toggleActive(m_mergeCheck);
     GList* children = gtk_container_get_children(GTK_CONTAINER(m_resultsBox));
     for(GList* l = children; l; l = l->next) gtk_widget_destroy(GTK_WIDGET(l->data));
     g_list_free(children);
@@ -504,14 +504,14 @@ void SearchTab::rebuildGrid() {
 
 GtkWidget* SearchTab::makeThumbnail(const ImagePtr& img, size_t index) {
     int size = (int)app().profile->settings().getInt("Interface/thumbnailSize", 150);
-    GtkWidget* ev = gtk_event_box_new();
+    GtkWidget* ev = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     GtkWidget* frame = vbox(0);
     addClass(frame, "bg-thumb");
     std::string state = img->state();
     if(!state.empty()) addClass(frame, state.c_str());
     if(m_selected.count(img.get())) addClass(frame, "selected");
     GtkWidget* overlay = gtk_overlay_new();
-    GtkWidget* image = gtk_image_new_from_icon_name("image-loading-symbolic", GTK_ICON_SIZE_DIALOG);
+    GtkWidget* image = gtk_image_new_from_icon_name("image-loading-symbolic");
     gtk_widget_set_size_request(image, size, size);
     gtk_container_add(GTK_CONTAINER(overlay), image);
     std::string badge;
@@ -538,9 +538,9 @@ GtkWidget* SearchTab::makeThumbnail(const ImagePtr& img, size_t index) {
         gtk_tooltip_set_markup(tip, i->tooltip().c_str());
         return TRUE;
     });
-    onButtonPress(ev, [this, img, index, frame](GdkEventButton* e) {
-        if(e->type != GDK_BUTTON_PRESS) return false;
-        if(e->button == 1 && (e->state & GDK_CONTROL_MASK)) {
+    onButtonPress(ev, [this, img, index, frame, ev](const Click& e) {
+        if(e.n != 1) return false;
+        if(e.button == 1 && (e.state & GDK_CONTROL_MASK)) {
             if(m_selected.count(img.get())) {
                 m_selected.erase(img.get());
                 removeClass(frame, "selected");
@@ -550,19 +550,19 @@ GtkWidget* SearchTab::makeThumbnail(const ImagePtr& img, size_t index) {
             }
             return true;
         }
-        if(e->button == 1) {
+        if(e.button == 1) {
             if(img->isGallery())
                 m_window->addSearchTab({}, {img->site()->url()}, true, img);
             else
                 m_window->openViewer(m_shown, index, this);
             return true;
         }
-        if(e->button == 2) {
+        if(e.button == 2) {
             m_window->addImageToDownloads(img);
             return true;
         }
-        if(e->button == 3) {
-            imageMenu(img, (GdkEvent*)e);
+        if(e.button == 3) {
+            imageMenu(img, ev, e.x, e.y);
             return true;
         }
         return false;
@@ -572,9 +572,9 @@ GtkWidget* SearchTab::makeThumbnail(const ImagePtr& img, size_t index) {
     m_thumbHandles.push_back(app().thumbnails->request(img, size, [image, alive](GdkPixbuf* pb) {
         if(!alive.lock()) return;
         if(pb)
-            gtk_image_set_from_pixbuf(GTK_IMAGE(image), pb);
+            imageSetPixbuf(image, pb);
         else
-            gtk_image_set_from_icon_name(GTK_IMAGE(image), "image-missing-symbolic", GTK_ICON_SIZE_DIALOG);
+            gtk_image_set_from_icon_name(GTK_IMAGE(image), "image-missing-symbolic");
     }));
     return ev;
 }
@@ -588,8 +588,8 @@ void SearchTab::refreshStates() {
     }
 }
 
-void SearchTab::imageMenu(const ImagePtr& img, GdkEvent* e) {
-    GtkWidget* menu = gtk_menu_new();
+void SearchTab::imageMenu(const ImagePtr& img, GtkWidget* at, double x, double y) {
+    GtkWidget* menu = newMenu();
     std::vector<ImagePtr> shown = m_shown;
     size_t index = std::find(shown.begin(), shown.end(), img) - shown.begin();
     menuItem(menu, "_Open", [this, shown, index] { m_window->openViewer(shown, index, this); });
@@ -606,13 +606,10 @@ void SearchTab::imageMenu(const ImagePtr& img, GdkEvent* e) {
     menuItem(menu, "Copy file _URL", [img] { copyToClipboard(img->url()); });
     menuItem(menu, "Copy _page URL", [img] { copyToClipboard(img->pageUrl()); });
     menuItem(menu, "Copy tags", [img] { copyToClipboard(join(img->tagNames(), " ")); });
-    GtkWidget* reverse = gtk_menu_item_new_with_mnemonic("_Reverse image search");
-    GtkWidget* sub = gtk_menu_new();
+    GtkWidget* sub = subMenu(menu, "_Reverse image search");
     for(auto& [name, url] : webServices())
         menuItem(sub, name, [img, url = url] { openUri(replaceAll(url, "{url}", urlEncode(img->url(SizeType::Sample).empty() ? img->url() : img->url(SizeType::Sample)))); });
-    gtk_menu_item_set_submenu(GTK_MENU_ITEM(reverse), sub);
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), reverse);
-    popupMenu(menu, e);
+    popupMenu(menu, at, x, y);
 }
 
 // ---- session ------------------------------------------------------------------------
@@ -625,7 +622,7 @@ nlohmann::json SearchTab::toJson() const {
     j["page"] = m_page;
     j["perpage"] = perPage();
     j["postFiltering"] = postFilters();
-    j["mergeResults"] = (bool)gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_mergeCheck));
+    j["mergeResults"] = (bool)toggleActive(m_mergeCheck);
     if(m_gallery) j["gallery"] = m_gallery->write();
     return j;
 }
@@ -645,7 +642,7 @@ void SearchTab::fromJson(const nlohmann::json& j) {
         gtk_entry_set_text(GTK_ENTRY(m_postFilterEntry), join(pf, " ").c_str());
     }
     if(j.contains("mergeResults") && j["mergeResults"].is_boolean())
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_mergeCheck), j["mergeResults"].get<bool>());
+        setToggleActive(m_mergeCheck, j["mergeResults"].get<bool>());
     if(j.contains("page") && j["page"].is_number()) m_page = std::max(1, j["page"].get<int>());
     gtk_label_set_text(GTK_LABEL(m_titleLabel), shortTitle(title()).c_str());
 }

@@ -43,7 +43,7 @@ void ViewerWindow::setImages(std::vector<ImagePtr> images, size_t index) {
 
 void ViewerWindow::build() {
     Settings& s = app().profile->settings();
-    m_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    m_window = gtk_window_new();
     setWindowClass(m_window, "viewer");
     addClass(m_window, "bg");
     gtk_window_set_default_size(GTK_WINDOW(m_window), (int)s.getInt("Viewer/width", 1100), (int)s.getInt("Viewer/height", 800));
@@ -51,14 +51,14 @@ void ViewerWindow::build() {
     gtk_window_set_icon_name(GTK_WINDOW(m_window), "booru-grabber");
     onDestroy(m_window, [this] {
         int w = 0, h = 0;
-        gtk_window_get_size(GTK_WINDOW(m_window), &w, &h);
+        gtk_window_get_default_size(GTK_WINDOW(m_window), &w, &h);
         if(!m_fullscreen) {
             app().profile->settings().setInt("Viewer/width", w);
             app().profile->settings().setInt("Viewer/height", h);
         }
         delete this;
     });
-    onKeyPress(m_window, [this](GdkEventKey* e) { return onKey(e); });
+    onKeyPress(m_window, [this](const Key& e) { return onKey(e); });
 
     GtkWidget* root = vbox(0);
     GtkWidget* paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
@@ -68,65 +68,61 @@ void ViewerWindow::build() {
     m_stack = gtk_stack_new();
     m_area = gtk_drawing_area_new();
     addClass(m_area, "bg-viewer-area");
-    gtk_widget_add_events(m_area, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
-    on<gboolean, GtkWidget*, cairo_t*>(m_area, "draw", [this](GtkWidget*, cairo_t* cr) -> gboolean { return draw(cr); });
-    onButtonPress(m_area, [this](GdkEventButton* e) {
-        if(e->button == 1 && e->type == GDK_2BUTTON_PRESS) {
+    onDraw(m_area, [this](cairo_t* cr, int, int) { draw(cr); });
+    onButtonPress(m_area, [this](const Click& e) {
+        if(e.button == 1 && e.n == 2) {
             toggleFullscreen();
             return true;
         }
-        if(e->button == 1) {
-            if(!m_fit) {
-                m_dragging = true;
-                m_dragX = e->x;
-                m_dragY = e->y;
-            } else {
-                setZoomFit(false);
-            }
+        if(e.button == 1) {
+            if(m_fit) setZoomFit(false);
+            return false;  // the drag gesture moves the image
+        }
+        if(e.button == 2 && app().profile->settings().getBool("imageCloseMiddleClick", true)) {
+            gtk_window_destroy(GTK_WINDOW(m_window));
             return true;
         }
-        if(e->button == 2 && app().profile->settings().getBool("imageCloseMiddleClick", true)) {
-            gtk_widget_destroy(m_window);
-            return true;
-        }
-        if(e->button == 8) previous();
-        if(e->button == 9) next();
+        if(e.button == 8) previous();
+        if(e.button == 9) next();
         return false;
     });
-    on<gboolean, GtkWidget*, GdkEventButton*>(m_area, "button-release-event", [this](GtkWidget*, GdkEventButton* e) -> gboolean {
-        if(e->button == 1 && m_dragging) {
-            bool moved = std::abs(e->x - m_dragX) > 3 || std::abs(e->y - m_dragY) > 3;
-            m_dragging = false;
-            if(!moved) setZoomFit(true);
-        }
-        return FALSE;
-    });
-    on<gboolean, GtkWidget*, GdkEventMotion*>(m_area, "motion-notify-event", [this](GtkWidget*, GdkEventMotion* e) -> gboolean {
-        if(!m_dragging) return FALSE;
-        m_offsetX += e->x - m_dragX;
-        m_offsetY += e->y - m_dragY;
-        m_dragX = e->x;
-        m_dragY = e->y;
-        gtk_widget_queue_draw(m_area);
-        return TRUE;
-    });
-    on<gboolean, GtkWidget*, GdkEventScroll*>(m_area, "scroll-event", [this](GtkWidget*, GdkEventScroll* e) -> gboolean {
-        double dy = 0;
-        if(e->direction == GDK_SCROLL_UP) dy = -1;
-        else if(e->direction == GDK_SCROLL_DOWN) dy = 1;
-        else if(e->direction == GDK_SCROLL_SMOOTH) gdk_event_get_scroll_deltas((GdkEvent*)e, nullptr, &dy);
+    // Dragging moves a zoomed image; a click without moving fits it again
+    GtkGesture* drag = gtk_gesture_drag_new();
+    g_signal_connect(drag, "drag-begin", G_CALLBACK(+[](GtkGestureDrag*, double, double, ViewerWindow* v) {
+        v->m_dragging = !v->m_fit;
+        v->m_dragX = v->m_dragY = 0;
+    }), this);
+    g_signal_connect(drag, "drag-update", G_CALLBACK(+[](GtkGestureDrag*, double dx, double dy, ViewerWindow* v) {
+        if(!v->m_dragging) return;
+        v->m_offsetX += dx - v->m_dragX;
+        v->m_offsetY += dy - v->m_dragY;
+        v->m_dragX = dx;
+        v->m_dragY = dy;
+        gtk_widget_queue_draw(v->m_area);
+    }), this);
+    g_signal_connect(drag, "drag-end", G_CALLBACK(+[](GtkGestureDrag*, double dx, double dy, ViewerWindow* v) {
+        bool moved = std::abs(dx) > 3 || std::abs(dy) > 3;
+        bool was = v->m_dragging;
+        v->m_dragging = false;
+        if(was && !moved) v->setZoomFit(true);
+    }), this);
+    gtk_widget_add_controller(m_area, GTK_EVENT_CONTROLLER(drag));
+    GtkEventController* scroll = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
+    g_signal_connect(scroll, "scroll", G_CALLBACK(+[](GtkEventControllerScroll* c, double, double dy, ViewerWindow* v) -> gboolean {
         if(dy == 0) return FALSE;
-        if((e->state & GDK_CONTROL_MASK) || !app().profile->settings().getBool("imageNavigateScroll", true)) {
-            if(m_fit) setZoomFit(false);
-            m_zoom = std::clamp(m_zoom * (dy < 0 ? 1.15 : 1 / 1.15), 0.05, 20.0);
-            gtk_widget_queue_draw(m_area);
+        GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(c));
+        if((state & GDK_CONTROL_MASK) || !app().profile->settings().getBool("imageNavigateScroll", true)) {
+            if(v->m_fit) v->setZoomFit(false);
+            v->m_zoom = std::clamp(v->m_zoom * (dy < 0 ? 1.15 : 1 / 1.15), 0.05, 20.0);
+            gtk_widget_queue_draw(v->m_area);
         } else if(dy > 0) {
-            next();
+            v->next();
         } else {
-            previous();
+            v->previous();
         }
         return TRUE;
-    });
+    }), this);
+    gtk_widget_add_controller(m_area, scroll);
     gtk_stack_add_named(GTK_STACK(m_stack), m_area, "image");
     m_video = std::make_unique<VideoPlayer>();
     gtk_stack_add_named(GTK_STACK(m_stack), m_video->widget(), "video");
@@ -256,14 +252,14 @@ void ViewerWindow::updateDetails() {
     bool showCount = app().profile->settings().getBool("Viewer/showTagCount", false);
     for(auto& t : tags) {
         GtkWidget* l = label(tagMarkup(t.text(), t.type().name(), t.count(), showCount), 0, true);
-        GtkWidget* ev = gtk_event_box_new();
+        GtkWidget* ev = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         gtk_container_add(GTK_CONTAINER(ev), l);
         std::string text = t.text();
-        onButtonPress(ev, [this, text](GdkEventButton* e) {
-            if(e->type != GDK_BUTTON_PRESS) return false;
-            if(e->button == 1) m_main->openSearch(text, true);
-            if(e->button == 2) m_main->openSearch(text, true);
-            if(e->button == 3) m_main->tagMenu(text, (GdkEvent*)e);
+        onButtonPress(ev, [this, text, ev](const Click& e) {
+            if(e.n != 1) return false;
+            if(e.button == 1) m_main->openSearch(text, true);
+            if(e.button == 2) m_main->openSearch(text, true);
+            if(e.button == 3) m_main->tagMenu(text, ev, e.x, e.y);
             return true;
         });
         gtk_widget_set_tooltip_text(ev, (t.type().name() + (t.count() > 0 ? " · " + std::to_string(t.count()) : "")).c_str());
@@ -280,7 +276,7 @@ void ViewerWindow::updateDetails() {
             v = label(value);
         gtk_label_set_selectable(GTK_LABEL(v), TRUE);
         gtk_label_set_line_wrap(GTK_LABEL(v), TRUE);
-        gtk_label_set_line_wrap_mode(GTK_LABEL(v), PANGO_WRAP_WORD_CHAR);
+        gtk_label_set_wrap_mode(GTK_LABEL(v), PANGO_WRAP_WORD_CHAR);
         gtk_label_set_max_width_chars(GTK_LABEL(v), 32);
         gtk_grid_attach(GTK_GRID(m_infoGrid), k, 0, row, 1, 1);
         gtk_grid_attach(GTK_GRID(m_infoGrid), v, 1, row, 1, 1);
@@ -507,7 +503,7 @@ void ViewerWindow::toggleSlideshow() {
     if(m_slideTimer) {
         g_source_remove(m_slideTimer);
         m_slideTimer = 0;
-        gtk_button_set_image(GTK_BUTTON(m_slideBtn), gtk_image_new_from_icon_name("media-playback-start-symbolic", GTK_ICON_SIZE_BUTTON));
+        gtk_button_set_image(GTK_BUTTON(m_slideBtn), gtk_image_new_from_icon_name("media-playback-start-symbolic"));
         return;
     }
     int interval = (int)std::max(1LL, app().profile->settings().getInt("Viewer/slideshow", 5));
@@ -515,12 +511,12 @@ void ViewerWindow::toggleSlideshow() {
         static_cast<ViewerWindow*>(d)->next();
         return G_SOURCE_CONTINUE;
     }, this);
-    gtk_button_set_image(GTK_BUTTON(m_slideBtn), gtk_image_new_from_icon_name("media-playback-pause-symbolic", GTK_ICON_SIZE_BUTTON));
+    gtk_button_set_image(GTK_BUTTON(m_slideBtn), gtk_image_new_from_icon_name("media-playback-pause-symbolic"));
 }
 
-bool ViewerWindow::onKey(GdkEventKey* e) {
-    bool ctrl = e->state & GDK_CONTROL_MASK, shift = e->state & GDK_SHIFT_MASK, alt = e->state & GDK_MOD1_MASK;
-    switch(e->keyval) {
+bool ViewerWindow::onKey(const Key& e) {
+    bool ctrl = e.state & GDK_CONTROL_MASK, shift = e.state & GDK_SHIFT_MASK, alt = e.state & GDK_ALT_MASK;
+    switch(e.keyval) {
         case GDK_KEY_Left: previous(); return true;
         case GDK_KEY_Right: next(); return true;
         case GDK_KEY_Escape:

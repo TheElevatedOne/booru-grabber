@@ -49,7 +49,7 @@ private:
     void pageLoaded(const std::string& siteUrl, Page* page, bool ok);
     void rebuildGrid();
     GtkWidget* makeThumbnail(const ImagePtr& img, size_t index);
-    void imageMenu(const ImagePtr& img, GdkEvent* e);
+    void imageMenu(const ImagePtr& img, GtkWidget* at, double x, double y);
     void updatePagination();
     void chooseSites();
     void navigate(int page);

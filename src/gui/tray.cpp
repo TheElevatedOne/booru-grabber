@@ -21,7 +21,7 @@ void setupTray() {
     g_indicator = app_indicator_new("booru-grabber", "booru-grabber", APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
     G_GNUC_END_IGNORE_DEPRECATIONS
     app_indicator_set_title(g_indicator, "Booru Grabber");
-    GtkWidget* menu = gtk_menu_new();
+    GtkWidget* menu = newMenu();
     menuItem(menu, "_Show", [] {
         if(app().window) app().window->present();
     });

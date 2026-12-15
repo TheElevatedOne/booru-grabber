@@ -1,4 +1,4 @@
-pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0>=3.24)
+pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4>=4.14)
 pkg_check_modules(GST IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
 
 add_executable(booru-grabber
@@ -27,7 +27,7 @@ if(WIN32)
   set_target_properties(booru-grabber PROPERTIES WIN32_EXECUTABLE ON)
 endif()
 target_compile_options(booru-grabber PRIVATE -Wall -Wextra)
-target_link_libraries(booru-grabber PRIVATE booru-grabber-core PkgConfig::GTK3)
+target_link_libraries(booru-grabber PRIVATE booru-grabber-core PkgConfig::GTK4)
 add_dependencies(booru-grabber sites)
 
 if(GST_FOUND)
@@ -39,14 +39,14 @@ else()
 endif()
 
 if(BOORU_GRABBER_WEBKIT AND NOT WIN32)
-  pkg_check_modules(WEBKIT IMPORTED_TARGET webkit2gtk-4.1)
+  pkg_check_modules(WEBKIT IMPORTED_TARGET webkitgtk-6.0)
 endif()
 if(WEBKIT_FOUND)
   target_link_libraries(booru-grabber PRIVATE PkgConfig::WEBKIT)
   target_compile_definitions(booru-grabber PRIVATE BG_HAVE_WEBKIT=1)
   message(STATUS "Sign-in browser window: WebKitGTK ${WEBKIT_VERSION}")
 else()
-  message(STATUS "Sign-in browser window: disabled (WebKitGTK 4.1 not found)")
+  message(STATUS "Sign-in browser window: disabled (WebKitGTK 6.0 not found)")
 endif()
 
 if(BOORU_GRABBER_TRAY)

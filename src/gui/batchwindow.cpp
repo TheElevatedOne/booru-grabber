@@ -38,7 +38,7 @@ void BatchWindow::destroy() { g_batch.reset(); }
 GtkWindow* BatchWindow::window() { return g_batch ? GTK_WINDOW(g_batch->m_window) : nullptr; }
 
 BatchWindow::BatchWindow(GtkWindow* parent) {
-    m_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    m_window = gtk_window_new();
     setWindowClass(m_window, "batch");
     gtk_window_set_title(GTK_WINDOW(m_window), "Batch download");
     gtk_window_set_transient_for(GTK_WINDOW(m_window), parent);
@@ -96,7 +96,7 @@ BatchWindow::BatchWindow(GtkWindow* parent) {
 
     GtkWidget* options = hbox(8);
     m_follow = gtk_check_button_new_with_label("Follow downloaded files");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_follow), TRUE);
+    setToggleActive(m_follow, TRUE);
     gtk_box_pack_start(GTK_BOX(options), m_follow, FALSE, FALSE, 0);
     GtkWidget* copy = button("Copy links to clipboard", nullptr, "Copy the URLs of the files in this list");
     onClicked(copy, [this] { copyToClipboard(join(m_urls, "\n")); });
@@ -131,9 +131,9 @@ BatchWindow::BatchWindow(GtkWindow* parent) {
     gtk_box_pack_start(GTK_BOX(root), bottom, FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(m_window), root);
     // Closing only hides it; the list stays until the next start
-    on<gboolean, GtkWidget*, GdkEvent*>(m_window, "delete-event", [this](GtkWidget*, GdkEvent*) {
+    onCloseRequest(m_window, [this] {
         gtk_widget_hide(m_window);
-        return (gboolean)TRUE;
+        return true;
     });
 
     DownloadQueue* q = app().queue;
@@ -213,7 +213,7 @@ void BatchWindow::saved(const ImagePtr& img, const SaveResults& results) {
     }
     if(!results.empty() && !results[0].path.empty() && (size_t)r.index < m_files.size()) m_files[(size_t)r.index] = results[0].path;
     m_lastSaved = r.index;
-    if(m_pinned && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_follow))) scrollTo(r.index);
+    if(m_pinned && toggleActive(m_follow)) scrollTo(r.index);
     updateCounters();
 }
 

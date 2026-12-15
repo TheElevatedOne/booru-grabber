@@ -42,10 +42,10 @@ struct Builder {
     }
     GtkWidget* boolean(const std::string& key, const std::string& text, bool def, const std::string& tip = "") {
         GtkWidget* c = gtk_check_button_new_with_label(text.c_str());
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c), s.getBool(key, def));
+        setToggleActive(c, s.getBool(key, def));
         if(!tip.empty()) gtk_widget_set_tooltip_text(c, tip.c_str());
         gtk_grid_attach(GTK_GRID(grid), c, 0, row++, 2, 1);
-        savers.push_back([this, c, key] { s.setBool(key, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(c))); });
+        savers.push_back([this, c, key] { s.setBool(key, toggleActive(c)); });
         return c;
     }
     GtkWidget* integer(const std::string& key, const std::string& text, long long def, double min, double max, const std::string& tip = "") {
@@ -129,14 +129,14 @@ struct Builder {
         bool isDefault = !s.containsOwn(key);
         if(current.empty() || !gdk_rgba_parse(&c, current.c_str())) gdk_rgba_parse(&c, def.empty() ? "#888888" : def.c_str());
         GtkWidget* btn = gtk_color_button_new_with_rgba(&c);
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(useDefault), isDefault);
+        setToggleActive(useDefault, isDefault);
         gtk_widget_set_sensitive(btn, !isDefault);
-        onToggled(useDefault, [useDefault, btn] { gtk_widget_set_sensitive(btn, !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(useDefault))); });
+        onToggled(useDefault, [useDefault, btn] { gtk_widget_set_sensitive(btn, !toggleActive(useDefault)); });
         gtk_box_pack_start(GTK_BOX(box), btn, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(box), useDefault, FALSE, FALSE, 0);
         gridRow(grid, row++, label, box);
         savers.push_back([this, key, btn, useDefault] {
-            if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(useDefault))) {
+            if(toggleActive(useDefault)) {
                 s.remove(key);
                 return;
             }

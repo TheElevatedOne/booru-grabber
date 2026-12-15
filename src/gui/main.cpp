@@ -52,51 +52,50 @@ std::unique_ptr<MainWindow> g_window;
 GtkWidget* g_offscreen = nullptr;  // what the screenshot captures
 
 GtkWidget* moveOffscreen(GtkWindow* win, int fallbackWidth, int fallbackHeight) {
+    // GTK 4 has no offscreen windows: tests run on a Broadway display, so the window itself is shown there and rendered
     int width = 0, height = 0;
     gtk_window_get_default_size(win, &width, &height);
     if(width <= 0) width = fallbackWidth;
     if(height <= 0) height = fallbackHeight;
-    GtkWidget* off = gtk_offscreen_window_new();
-    GList* classes = gtk_style_context_list_classes(gtk_widget_get_style_context(GTK_WIDGET(win)));
-    for(GList* l = classes; l; l = l->next) gtk_style_context_add_class(gtk_widget_get_style_context(off), (const char*)l->data);
-    g_list_free(classes);
-    gtk_style_context_add_class(gtk_widget_get_style_context(off), "background");
-    gtk_widget_set_size_request(off, width, height);
-    GtkWidget* child = gtk_bin_get_child(GTK_BIN(win));
-    if(child) {
-        g_object_ref(child);
-        gtk_container_remove(GTK_CONTAINER(win), child);
-        gtk_container_add(GTK_CONTAINER(off), child);
-        g_object_unref(child);
-    }
-    gtk_widget_hide(GTK_WIDGET(win));
-    gtk_widget_show(off);
-    return off;
+    gtk_window_set_default_size(win, width, height);
+    gtk_window_present(win);
+    return GTK_WIDGET(win);
 }
 
-// Lets the offscreen window lay out and draw
+// Lets the window lay out and draw
 void settle(int ms) {
     gint64 end = g_get_monotonic_time() + (gint64)ms * 1000;
     while(g_get_monotonic_time() < end) {
-        while(gtk_events_pending()) gtk_main_iteration_do(FALSE);
+        while(g_main_context_pending(nullptr)) g_main_context_iteration(nullptr, FALSE);
         g_usleep(10000);
     }
 }
 
-void writeScreenshot(GtkWidget* off, const std::string& file) {
-    GdkPixbuf* pb = off ? gtk_offscreen_window_get_pixbuf(GTK_OFFSCREEN_WINDOW(off)) : nullptr;
-    if(!pb) {
+void writeScreenshot(GtkWidget* w, const std::string& file) {
+    GskRenderer* renderer = w && gtk_widget_get_native(w) ? gtk_native_get_renderer(gtk_widget_get_native(w)) : nullptr;
+    int width = w ? gtk_widget_get_width(w) : 0, height = w ? gtk_widget_get_height(w) : 0;
+    if(!renderer || width <= 0 || height <= 0) {
         log("Screenshot failed: nothing to capture", LogLevel::Error);
         return;
     }
-    GError* err = nullptr;
-    if(gdk_pixbuf_save(pb, file.c_str(), "png", &err, nullptr))
-        log("Screenshot written to " + file, LogLevel::Info);
-    else {
-        log("Screenshot failed: " + std::string(err->message), LogLevel::Error);
-        g_error_free(err);
+    GdkPaintable* paintable = gtk_widget_paintable_new(w);
+    GtkSnapshot* snap = gtk_snapshot_new();
+    gdk_paintable_snapshot(paintable, GDK_SNAPSHOT(snap), width, height);
+    GskRenderNode* node = gtk_snapshot_free_to_node(snap);
+    if(!node) {
+        g_object_unref(paintable);
+        log("Screenshot failed: nothing drawn", LogLevel::Error);
+        return;
     }
-    g_object_unref(pb);
+    graphene_rect_t r = GRAPHENE_RECT_INIT(0, 0, (float)width, (float)height);
+    GdkTexture* tex = gsk_renderer_render_texture(renderer, node, &r);
+    if(gdk_texture_save_to_png(tex, file.c_str()))
+        log("Screenshot written to " + file, LogLevel::Info);
+    else
+        log("Screenshot failed: cannot write " + file, LogLevel::Error);
+    g_object_unref(tex);
+    gsk_render_node_unref(node);
+    g_object_unref(paintable);
 }
 
 #ifdef _WIN32
@@ -152,7 +151,7 @@ void onStartup(GtkApplication* gtkApp) {
         setupTray();
         g_monitoring->start();
     }
-    if(g_opts.minimize) gtk_window_iconify(g_window->window());
+    if(g_opts.minimize) gtk_window_minimize(g_window->window());
     if(g_opts.screenshot) {
         g_offscreen = moveOffscreen(g_window->window(), 1280, 820);
         // Dialogs are rendered offscreen and captured instead of being run
@@ -278,7 +277,6 @@ int main(int argc, char** argv) {
         {nullptr, 0, 0, G_OPTION_ARG_NONE, nullptr, nullptr, nullptr}};
     GOptionContext* ctx = g_option_context_new("[LINK…]");
     g_option_context_add_main_entries(ctx, entries, nullptr);
-    g_option_context_add_group(ctx, gtk_get_option_group(FALSE));
     g_option_context_set_summary(ctx, "Search and download images from boorus and imageboards.");
     GError* err = nullptr;
     if(!g_option_context_parse(ctx, &argc, &argv, &err)) {

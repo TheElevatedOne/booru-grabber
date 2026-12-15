@@ -197,7 +197,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     GtkWidget* name = entry(s.get("name", site->url()));
     gridRow(general, r++, "Name", name);
     GtkWidget* ssl = gtk_check_button_new_with_label("Use HTTPS");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ssl), s.getBool("ssl", false));
+    setToggleActive(ssl, s.getBool("ssl", false));
     gtk_grid_attach(GTK_GRID(general), ssl, 1, r++, 1, 1);
     StringList refIds{"none", "host", "page", "image", "details"}, refLabels{"None", "Site root", "Search page", "Image itself", "Image page"};
     GtkWidget* referer = combo(refIds, refLabels, s.get("referer", "none"));
@@ -276,7 +276,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     GtkWidget* apis = grid();
     gtk_container_set_border_width(GTK_CONTAINER(apis), 10);
     GtkWidget* useDefault = gtk_check_button_new_with_label("Use the default order of the settings");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(useDefault), s.getBool("sources/usedefault", true));
+    setToggleActive(useDefault, s.getBool("sources/usedefault", true));
     gtk_grid_attach(GTK_GRID(apis), useDefault, 0, 0, 2, 1);
     StringList apiIds{"", "xml", "json", "regex", "rss"}, apiLabels{"—", "XML", "JSON", "HTML", "RSS"};
     std::vector<GtkWidget*> order;
@@ -403,7 +403,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
 
     auto save = [&] {
         s.setWithDefault("name", entryText(name), site->url());
-        s.setBool("ssl", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ssl)));
+        s.setBool("ssl", toggleActive(ssl));
         s.setWithDefault("referer", comboId(referer), "none");
         s.setWithDefault("referer_preview", comboId(refPreview), "page");
         s.setWithDefault("referer_image", comboId(refImage), "details");
@@ -412,7 +412,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
         s.setWithDefault("ignore/1", std::to_string(gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(ignoreFirst))), "0");
         s.set("login/type", comboId(authType));
         for(auto& [id, e] : *fieldEntries) s.set("auth/" + id, entryText(e));
-        s.setBool("sources/usedefault", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(useDefault)));
+        s.setBool("sources/usedefault", toggleActive(useDefault));
         for(int i = 0; i < 4; i++) s.set("sources/source_" + std::to_string(i + 1), comboId(order[(size_t)i]));
         for(auto& k : s.childKeys("Headers"))
             if(s.containsOwn("Headers/" + k)) s.remove("Headers/" + k);
@@ -465,7 +465,7 @@ std::shared_ptr<Site> addSiteDialog(GtkWindow* parent) {
     GtkWidget* source = combo(ids, ids, ids.empty() ? "" : ids[0]);
     GtkWidget* url = entry("", "e.g. danbooru.donmai.us");
     GtkWidget* ssl = gtk_check_button_new_with_label("Use HTTPS");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ssl), TRUE);
+    setToggleActive(ssl, TRUE);
     GtkWidget* guess = button("_Detect source", "system-search-symbolic", "Try every source's check request on this site");
     GtkWidget* status = label("");
     GtkWidget* gr = grid();
@@ -500,7 +500,7 @@ std::shared_ptr<Site> addSiteDialog(GtkWindow* parent) {
     if(gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
         Source* src = p->source(comboId(source));
         std::string u = trim(entryText(url));
-        bool https = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ssl)) || startsWith(u, "https://");
+        bool https = toggleActive(ssl) || startsWith(u, "https://");
         if(src && !u.empty()) {
             site = p->addSite(src, u);
             if(site) {

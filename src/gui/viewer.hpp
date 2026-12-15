@@ -36,7 +36,7 @@ private:
     void saveAs();
     void toggleFullscreen();
     void toggleSlideshow();
-    bool onKey(GdkEventKey* e);
+    bool onKey(const Key& e);
     bool draw(cairo_t* cr);
     void scheduleAnimation();
     void setZoomFit(bool fit);

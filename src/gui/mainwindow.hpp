@@ -28,7 +28,7 @@ public:
     void tabChanged(SearchTab* tab);  // a tab's results, tags or title changed
 
     void openViewer(const std::vector<ImagePtr>& images, size_t index, SearchTab* from = nullptr);
-    void tagMenu(const std::string& tag, GdkEvent* event, SearchTab* from = nullptr);
+    void tagMenu(const std::string& tag, GtkWidget* at, double x, double y, SearchTab* from = nullptr);
     void openSearch(const std::string& tags, bool newTab, SearchTab* from = nullptr);
     std::string destinationFolder(const StringList* search = nullptr) const;
     std::string destinationFilename() const;
@@ -51,7 +51,7 @@ private:
     void buildSidebar();
     void updateSidebarLists();
     void updateTags();
-    bool onKey(GdkEventKey* e);
+    bool onKey(const Key& e);
     bool onDelete();
     void restoreTab(const nlohmann::json& j);
 

@@ -1,7 +1,7 @@
 #include "gui/widgets.hpp"
 
 #ifdef GDK_WINDOWING_WAYLAND
-#include <gdk/gdkwayland.h>
+#include <gdk/wayland/gdkwayland.h>
 #endif
 
 #include "core/profile.hpp"
@@ -9,7 +9,31 @@
 
 namespace bg::gui {
 
-int runDialog(GtkDialog* dialog) { return app().dialogRunner ? app().dialogRunner(dialog) : gtk_dialog_run(dialog); }
+// gtk_dialog_run() for GTK 4: a nested main loop until the dialog answers
+static int dialogRun(GtkDialog* d) {
+    struct State {
+        GMainLoop* loop = g_main_loop_new(nullptr, FALSE);
+        int response = GTK_RESPONSE_NONE;
+    } st;
+    gulong r = g_signal_connect(d, "response", G_CALLBACK(+[](GtkDialog*, int id, State* st) {
+        st->response = id;
+        g_main_loop_quit(st->loop);
+    }), &st);
+    gulong c = g_signal_connect(d, "close-request", G_CALLBACK(+[](GtkWindow*, State* st) -> gboolean {
+        st->response = GTK_RESPONSE_DELETE_EVENT;
+        g_main_loop_quit(st->loop);
+        return TRUE;
+    }), &st);
+    gtk_window_set_modal(GTK_WINDOW(d), TRUE);
+    gtk_window_present(GTK_WINDOW(d));
+    g_main_loop_run(st.loop);
+    g_signal_handler_disconnect(d, r);
+    g_signal_handler_disconnect(d, c);
+    g_main_loop_unref(st.loop);
+    return st.response;
+}
+
+int runDialog(GtkDialog* dialog) { return app().dialogRunner ? app().dialogRunner(dialog) : dialogRun(dialog); }
 
 App& app() {
     static App a;
@@ -33,18 +57,45 @@ gulong onToggled(GtkWidget* w, std::function<void()> f) {
 gulong onDestroy(GtkWidget* w, std::function<void()> f) {
     return on<void, GtkWidget*>(w, "destroy", [f](GtkWidget*) { f(); });
 }
-gulong onButtonPress(GtkWidget* w, std::function<bool(GdkEventButton*)> f) {
-    gtk_widget_add_events(w, GDK_BUTTON_PRESS_MASK);
-    return on<gboolean, GtkWidget*, GdkEventButton*>(w, "button-press-event", [f](GtkWidget*, GdkEventButton* e) -> gboolean { return f(e); });
+void onButtonPress(GtkWidget* w, std::function<bool(const Click&)> f) {
+    GtkGesture* g = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(g), 0);
+    auto* fn = new std::function<bool(const Click&)>(std::move(f));
+    g_signal_connect_data(g, "pressed", G_CALLBACK(+[](GtkGestureClick* g, int n, double x, double y, gpointer d) {
+        Click c;
+        c.button = (int)gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g));
+        c.n = n;
+        c.x = x;
+        c.y = y;
+        c.state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(g));
+        if((*static_cast<std::function<bool(const Click&)>*>(d))(c)) gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
+    }), fn, [](gpointer d, GClosure*) { delete static_cast<std::function<bool(const Click&)>*>(d); }, (GConnectFlags)0);
+    gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(g));
 }
-gulong onKeyPress(GtkWidget* w, std::function<bool(GdkEventKey*)> f) {
-    return on<gboolean, GtkWidget*, GdkEventKey*>(w, "key-press-event", [f](GtkWidget*, GdkEventKey* e) -> gboolean { return f(e); });
+void onKeyPress(GtkWidget* w, std::function<bool(const Key&)> f, bool capture) {
+    GtkEventController* k = gtk_event_controller_key_new();
+    if(capture) gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE);
+    auto* fn = new std::function<bool(const Key&)>(std::move(f));
+    g_signal_connect_data(k, "key-pressed", G_CALLBACK(+[](GtkEventControllerKey*, guint keyval, guint, GdkModifierType state, gpointer d) -> gboolean {
+        return (*static_cast<std::function<bool(const Key&)>*>(d))(Key{keyval, state});
+    }), fn, [](gpointer d, GClosure*) { delete static_cast<std::function<bool(const Key&)>*>(d); }, (GConnectFlags)0);
+    gtk_widget_add_controller(w, k);
+}
+void onDraw(GtkWidget* area, std::function<void(cairo_t*, int, int)> f) {
+    auto* fn = new std::function<void(cairo_t*, int, int)>(std::move(f));
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), [](GtkDrawingArea*, cairo_t* cr, int w, int h, gpointer d) {
+        (*static_cast<std::function<void(cairo_t*, int, int)>*>(d))(cr, w, h);
+    }, fn, [](gpointer d) { delete static_cast<std::function<void(cairo_t*, int, int)>*>(d); });
+}
+
+void onCloseRequest(GtkWidget* window, std::function<bool()> f) {
+    on<gboolean, GtkWindow*>(window, "close-request", [f](GtkWindow*) -> gboolean { return f(); });
 }
 
 // ---- builders --------------------------------------------------------------
 
-void addClass(GtkWidget* w, const char* cls) { gtk_style_context_add_class(gtk_widget_get_style_context(w), cls); }
-void removeClass(GtkWidget* w, const char* cls) { gtk_style_context_remove_class(gtk_widget_get_style_context(w), cls); }
+void addClass(GtkWidget* w, const char* cls) { gtk_widget_add_css_class(w, cls); }
+void removeClass(GtkWidget* w, const char* cls) { gtk_widget_remove_css_class(w, cls); }
 
 GtkWidget* label(const std::string& text, float xalign, bool markup) {
     GtkWidget* l = gtk_label_new(nullptr);
@@ -57,17 +108,26 @@ GtkWidget* label(const std::string& text, float xalign, bool markup) {
 }
 
 GtkWidget* button(const std::string& text, const char* icon, const std::string& tooltip) {
-    GtkWidget* b = gtk_button_new_with_mnemonic(text.c_str());
-    if(icon) {
-        gtk_button_set_image(GTK_BUTTON(b), gtk_image_new_from_icon_name(icon, GTK_ICON_SIZE_BUTTON));
-        gtk_button_set_always_show_image(GTK_BUTTON(b), TRUE);
+    GtkWidget* b = gtk_button_new();
+    if(icon && !text.empty()) {
+        GtkWidget* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+        gtk_box_append(GTK_BOX(box), gtk_image_new_from_icon_name(icon));
+        GtkWidget* l = gtk_label_new_with_mnemonic(text.c_str());
+        gtk_label_set_mnemonic_widget(GTK_LABEL(l), b);
+        gtk_box_append(GTK_BOX(box), l);
+        gtk_button_set_child(GTK_BUTTON(b), box);
+    } else if(icon) {
+        gtk_button_set_icon_name(GTK_BUTTON(b), icon);
+    } else {
+        gtk_button_set_label(GTK_BUTTON(b), text.c_str());
+        gtk_button_set_use_underline(GTK_BUTTON(b), TRUE);
     }
     if(!tooltip.empty()) gtk_widget_set_tooltip_text(b, tooltip.c_str());
     return b;
 }
 
 GtkWidget* iconButton(const char* icon, const std::string& tooltip) {
-    GtkWidget* b = gtk_button_new_from_icon_name(icon, GTK_ICON_SIZE_BUTTON);
+    GtkWidget* b = gtk_button_new_from_icon_name(icon);
     gtk_widget_set_tooltip_text(b, tooltip.c_str());
     return b;
 }
@@ -76,9 +136,9 @@ GtkWidget* hbox(int spacing) { return gtk_box_new(GTK_ORIENTATION_HORIZONTAL, sp
 GtkWidget* vbox(int spacing) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing); }
 
 GtkWidget* scrolled(GtkWidget* child, bool hscroll) {
-    GtkWidget* sw = gtk_scrolled_window_new(nullptr, nullptr);
+    GtkWidget* sw = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), hscroll ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    if(child) gtk_container_add(GTK_CONTAINER(sw), child);
+    if(child) gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), child);
     return sw;
 }
 
@@ -88,42 +148,93 @@ GtkWidget* section(const std::string& title) {
     return l;
 }
 
+GtkWidget* newMenu() {
+    GtkWidget* m = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    addClass(m, "bg-menu");
+    return m;
+}
+
+// Closes the popover a menu item is in
+static void popdownFrom(GtkWidget* w) {
+    if(GtkWidget* p = gtk_widget_get_ancestor(w, GTK_TYPE_POPOVER)) gtk_popover_popdown(GTK_POPOVER(p));
+}
+
 GtkWidget* menuItem(GtkWidget* menu, const std::string& text, std::function<void()> f) {
-    GtkWidget* item = gtk_menu_item_new_with_mnemonic(text.c_str());
-    onActivate(item, std::move(f));
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
-    gtk_widget_show(item);
+    // "Text\tCtrl+T": the shortcut is shown on the right
+    size_t tab = text.find('\t');
+    GtkWidget* item = gtk_button_new();
+    gtk_button_set_has_frame(GTK_BUTTON(item), FALSE);
+    GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
+    GtkWidget* l = gtk_label_new_with_mnemonic(text.substr(0, tab).c_str());
+    gtk_label_set_mnemonic_widget(GTK_LABEL(l), item);
+    gtk_label_set_xalign(GTK_LABEL(l), 0);
+    gtk_widget_set_hexpand(l, TRUE);
+    gtk_box_append(GTK_BOX(row), l);
+    if(tab != std::string::npos) {
+        GtkWidget* accel = gtk_label_new(text.substr(tab + 1).c_str());
+        addClass(accel, "dim-label");
+        gtk_box_append(GTK_BOX(row), accel);
+    }
+    gtk_button_set_child(GTK_BUTTON(item), row);
+    addClass(item, "bg-menuitem");
+    onClicked(item, [item, f] {
+        popdownFrom(item);
+        // After the popover is gone: the action may open a dialog
+        auto* fn = new std::function<void()>(f);
+        g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, [](gpointer d) -> gboolean {
+            (*static_cast<std::function<void()>*>(d))();
+            return G_SOURCE_REMOVE;
+        }, fn, [](gpointer d) { delete static_cast<std::function<void()>*>(d); });
+    });
+    gtk_box_append(GTK_BOX(menu), item);
     return item;
 }
 
 GtkWidget* checkMenuItem(GtkWidget* menu, const std::string& text, bool active, std::function<void(bool)> f) {
-    GtkWidget* item = gtk_check_menu_item_new_with_mnemonic(text.c_str());
-    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item), active);
-    on<void, GtkCheckMenuItem*>(item, "toggled", [f](GtkCheckMenuItem* i) { f(gtk_check_menu_item_get_active(i)); });
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
-    gtk_widget_show(item);
+    GtkWidget* item = gtk_check_button_new_with_mnemonic(text.c_str());
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(item), active);
+    addClass(item, "bg-menuitem");
+    on<void, GtkCheckButton*>(item, "toggled", [item, f](GtkCheckButton* b) {
+        bool on = gtk_check_button_get_active(b);
+        popdownFrom(item);
+        f(on);
+    });
+    gtk_box_append(GTK_BOX(menu), item);
     return item;
 }
 
-void menuSeparator(GtkWidget* menu) {
-    GtkWidget* s = gtk_separator_menu_item_new();
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), s);
-    gtk_widget_show(s);
+GtkWidget* subMenu(GtkWidget* menu, const std::string& text) {
+    GtkWidget* ex = gtk_expander_new_with_mnemonic(text.c_str());
+    addClass(ex, "bg-menuitem");
+    GtkWidget* inner = newMenu();
+    gtk_widget_set_margin_start(inner, 12);
+    gtk_expander_set_child(GTK_EXPANDER(ex), inner);
+    gtk_box_append(GTK_BOX(menu), ex);
+    return inner;
 }
 
-void popupMenu(GtkWidget* menu, GdkEvent* event) {
-    gtk_widget_show_all(menu);
-    addClass(menu, "bg-menu");
-    // The menu destroys itself once hidden
-    g_object_ref_sink(menu);
-    on<void, GtkWidget*>(menu, "deactivate", [menu](GtkWidget*) {
-        g_idle_add([](gpointer m) -> gboolean {
-            gtk_widget_destroy(GTK_WIDGET(m));
-            g_object_unref(m);
+void menuSeparator(GtkWidget* menu) { gtk_box_append(GTK_BOX(menu), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL)); }
+
+void popupMenu(GtkWidget* menu, GtkWidget* parent, double x, double y) {
+    GtkWidget* pop = gtk_popover_new();
+    gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+    gtk_widget_set_halign(pop, GTK_ALIGN_START);
+    addClass(pop, "bg-menu");
+    gtk_popover_set_child(GTK_POPOVER(pop), menu);
+    gtk_widget_set_parent(pop, parent);
+    if(x >= 0 && y >= 0) {
+        GdkRectangle r{(int)x, (int)y, 1, 1};
+        gtk_popover_set_pointing_to(GTK_POPOVER(pop), &r);
+        gtk_popover_set_position(GTK_POPOVER(pop), GTK_POS_BOTTOM);
+    }
+    // Freed once closed
+    g_signal_connect(pop, "closed", G_CALLBACK(+[](GtkWidget* p, gpointer) {
+        g_idle_add([](gpointer p) -> gboolean {
+            gtk_widget_unparent(GTK_WIDGET(p));
             return G_SOURCE_REMOVE;
-        }, menu);
-    });
-    gtk_menu_popup_at_pointer(GTK_MENU(menu), event);
+        }, p);
+    }), nullptr);
+    gtk_popover_popup(GTK_POPOVER(pop));
 }
 
 void setWindowClass(GtkWidget* window, const std::string& suffix) {
@@ -132,43 +243,43 @@ void setWindowClass(GtkWidget* window, const std::string& suffix) {
 
 void installWindowClasses() {
 #ifdef GDK_WINDOWING_WAYLAND
-    // The app_id is sent once the toplevel exists, i.e. after the window is mapped
-    g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, [](GSignalInvocationHint*, guint, const GValue* params, gpointer) -> gboolean {
-        GObject* obj = (GObject*)g_value_get_object(&params[0]);
-        if(!GTK_IS_WINDOW(obj) || gtk_window_get_window_type(GTK_WINDOW(obj)) != GTK_WINDOW_TOPLEVEL) return TRUE;
-        g_signal_connect_after(obj, "map", G_CALLBACK(+[](GtkWidget* w, gpointer) {
-            GdkWindow* gw = gtk_widget_get_window(w);
-            if(!gw || !GDK_IS_WAYLAND_WINDOW(gw)) return;
-            auto* suffix = static_cast<const char*>(g_object_get_data(G_OBJECT(w), "bg-window-class"));
-            std::string id = "booru-grabber";
-            if(!suffix) id += "-dialog";
-            else if(*suffix) id += std::string("-") + suffix;
-            gdk_wayland_window_set_application_id(gw, id.c_str());
-        }), nullptr);
+    // GTK sends the application ID as the app_id when the toplevel is created (on map); this replaces it before
+    // the first frame (GtkWidget::map is run-first, so the hook runs after GtkWindow's handler)
+    g_type_class_unref(g_type_class_ref(GTK_TYPE_WINDOW));
+    g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, [](GSignalInvocationHint*, guint, const GValue* params, gpointer) -> gboolean {
+        GObject* obj = G_OBJECT(g_value_get_object(&params[0]));
+        if(!GTK_IS_WINDOW(obj)) return TRUE;
+        GdkSurface* s = gtk_native_get_surface(GTK_NATIVE(obj));
+        if(!s || !GDK_IS_WAYLAND_TOPLEVEL(s)) return TRUE;
+        auto* suffix = static_cast<const char*>(g_object_get_data(obj, "bg-window-class"));
+        std::string id = "booru-grabber";
+        if(!suffix)
+            id += "-dialog";
+        else if(*suffix)
+            id += std::string("-") + suffix;
+        gdk_wayland_toplevel_set_application_id(GDK_TOPLEVEL(s), id.c_str());
         return TRUE;
     }, nullptr, nullptr);
 #endif
 }
 
 void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build) {
-    auto show = [view, build](GdkEvent* event) {
-        GtkWidget* menu = gtk_menu_new();
+    auto show = [view, build](double x, double y) {
+        GtkWidget* menu = newMenu();
         build(menu);
-        GList* items = gtk_container_get_children(GTK_CONTAINER(menu));
-        bool empty = !items;
-        g_list_free(items);
-        if(empty) {
+        if(!gtk_widget_get_first_child(menu)) {
             g_object_ref_sink(menu);
-            gtk_widget_destroy(menu);
             g_object_unref(menu);
             return;
         }
-        popupMenu(menu, event);
+        popupMenu(menu, view, x, y);
     };
-    onButtonPress(view, [view, show](GdkEventButton* e) {
-        if(e->type != GDK_BUTTON_PRESS || e->button != GDK_BUTTON_SECONDARY) return false;
+    onButtonPress(view, [view, show](const Click& c) {
+        if(c.button != GDK_BUTTON_SECONDARY) return false;
+        int bx = 0, by = 0;
+        gtk_tree_view_convert_widget_to_bin_window_coords(GTK_TREE_VIEW(view), (int)c.x, (int)c.y, &bx, &by);
         GtkTreePath* path = nullptr;
-        if(gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(view), (gint)e->x, (gint)e->y, &path, nullptr, nullptr, nullptr)) {
+        if(gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(view), bx, by, &path, nullptr, nullptr, nullptr)) {
             GtkTreeSelection* sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(view));
             if(!gtk_tree_selection_path_is_selected(sel, path)) {
                 gtk_tree_selection_unselect_all(sel);
@@ -177,12 +288,15 @@ void treeViewMenu(GtkWidget* view, std::function<void(GtkWidget* menu)> build) {
             }
             gtk_tree_path_free(path);
         }
-        show((GdkEvent*)e);
+        show(c.x, c.y);
         return true;
     });
-    on<gboolean, GtkWidget*>(view, "popup-menu", [show](GtkWidget*) -> gboolean {
-        show(nullptr);
-        return TRUE;
+    onKeyPress(view, [show](const Key& k) {
+        if(k.keyval == GDK_KEY_Menu || (k.keyval == GDK_KEY_F10 && (k.state & GDK_SHIFT_MASK))) {
+            show(-1, -1);
+            return true;
+        }
+        return false;
     });
 }
 
@@ -258,24 +372,24 @@ void gridRow(GtkWidget* g, int row, const std::string& text, GtkWidget* widget, 
 
 GtkWindow* toplevel(GtkWidget* w) {
     if(!w) return nullptr;
-    GtkWidget* t = gtk_widget_get_toplevel(w);
-    return GTK_IS_WINDOW(t) ? GTK_WINDOW(t) : nullptr;
+    GtkRoot* t = gtk_widget_get_root(w);
+    return t && GTK_IS_WINDOW(t) ? GTK_WINDOW(t) : nullptr;
 }
 
 void message(GtkWindow* parent, const std::string& title, const std::string& text, GtkMessageType type) {
     GtkWidget* d = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, type, GTK_BUTTONS_OK, "%s", title.c_str());
     if(!text.empty()) gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", text.c_str());
     addClass(d, "bg");
-    gtk_dialog_run(GTK_DIALOG(d));
-    gtk_widget_destroy(d);
+    dialogRun(GTK_DIALOG(d));
+    gtk_window_destroy(GTK_WINDOW(d));
 }
 
 bool confirm(GtkWindow* parent, const std::string& title, const std::string& text) {
     GtkWidget* d = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_YES_NO, "%s", title.c_str());
     if(!text.empty()) gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", text.c_str());
     addClass(d, "bg");
-    bool ok = gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_YES;
-    gtk_widget_destroy(d);
+    bool ok = dialogRun(GTK_DIALOG(d)) == GTK_RESPONSE_YES;
+    gtk_window_destroy(GTK_WINDOW(d));
     return ok;
 }
 
@@ -286,7 +400,7 @@ GtkWidget* dialog(GtkWindow* parent, const std::string& title, int width, int he
     if(width > 0 || height > 0) gtk_window_set_default_size(GTK_WINDOW(d), width, height);
     addClass(d, "bg");
     GtkWidget* content = gtk_dialog_get_content_area(GTK_DIALOG(d));
-    gtk_container_set_border_width(GTK_CONTAINER(content), 12);
+    compat::setMargins(content, 12);
     gtk_box_set_spacing(GTK_BOX(content), 8);
     return d;
 }
@@ -300,9 +414,9 @@ bool askText(GtkWindow* parent, const std::string& title, const std::string& tex
     gtk_box_pack_start(GTK_BOX(dialogContent(d)), label(text), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(dialogContent(d)), e, FALSE, FALSE, 0);
     gtk_widget_show_all(d);
-    bool ok = gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK;
+    bool ok = dialogRun(GTK_DIALOG(d)) == GTK_RESPONSE_OK;
     if(ok) value = entryText(e);
-    gtk_widget_destroy(d);
+    gtk_window_destroy(GTK_WINDOW(d));
     return ok;
 }
 
@@ -371,11 +485,11 @@ bool portalChooseFolder(GtkWindow* parent, const std::string& title, const std::
         }, st);
     };
 
-    GdkWindow* gw = parent ? gtk_widget_get_window(GTK_WIDGET(parent)) : nullptr;
+    GdkSurface* gw = parent ? gtk_native_get_surface(GTK_NATIVE(parent)) : nullptr;
     bool exporting = false;
 #ifdef GDK_WINDOWING_WAYLAND
-    if(gw && GDK_IS_WAYLAND_WINDOW(gw)) {
-        exporting = gdk_wayland_window_export_handle(gw, [](GdkWindow*, const char* handle, gpointer p) {
+    if(gw && GDK_IS_WAYLAND_TOPLEVEL(gw)) {
+        exporting = gdk_wayland_toplevel_export_handle(GDK_TOPLEVEL(gw), [](GdkToplevel*, const char* handle, gpointer p) {
             auto* st = static_cast<State*>(p);
             st->parentHandle = std::string("wayland:") + handle;
             reinterpret_cast<void (*)(State*)>(g_object_get_data(G_OBJECT(st->bus), "bg-portal-call"))(st);
@@ -389,7 +503,7 @@ bool portalChooseFolder(GtkWindow* parent, const std::string& title, const std::
     g_main_loop_run(st.loop);
     if(parent) gtk_widget_set_sensitive(GTK_WIDGET(parent), TRUE);
 #ifdef GDK_WINDOWING_WAYLAND
-    if(exporting) gdk_wayland_window_unexport_handle(gw);
+    if(exporting) gdk_wayland_toplevel_drop_exported_handle(GDK_TOPLEVEL(gw), st.parentHandle.substr(8).c_str());
 #endif
     if(st.sub) g_dbus_connection_signal_unsubscribe(bus, st.sub);
     g_object_set_data(G_OBJECT(bus), "bg-portal-call", nullptr);
@@ -410,53 +524,91 @@ std::string chooseFolder(GtkWindow* parent, const std::string& title, const std:
         if(portalChooseFolder(parent, title, init, result)) return result;
     }
 #endif
-    GtkFileChooserNative* n = gtk_file_chooser_native_new(title.c_str(), parent, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Select", "_Cancel");
+    // GtkFileDialog (GTK 4.10+), waited for in a nested loop like the dialogs
+    struct State {
+        GMainLoop* loop = g_main_loop_new(nullptr, FALSE);
+        std::string result;
+    } st;
+    GtkFileDialog* fd = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(fd, title.c_str());
     std::string init = expandHome(initial);
-    if(!init.empty() && isDir(init)) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(n), init.c_str());
-    std::string result;
-    if(gtk_native_dialog_run(GTK_NATIVE_DIALOG(n)) == GTK_RESPONSE_ACCEPT) {
-        gchar* f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(n));
-        if(f) result = f;
-        g_free(f);
+    if(!init.empty() && isDir(init)) {
+        GFile* f = g_file_new_for_path(init.c_str());
+        gtk_file_dialog_set_initial_folder(fd, f);
+        g_object_unref(f);
     }
-    g_object_unref(n);
-    return result;
+    gtk_file_dialog_select_folder(fd, parent, nullptr, [](GObject* src, GAsyncResult* res, gpointer p) {
+        auto* st = static_cast<State*>(p);
+        if(GFile* f = gtk_file_dialog_select_folder_finish(GTK_FILE_DIALOG(src), res, nullptr)) {
+            if(char* path = g_file_get_path(f)) {
+                st->result = path;
+                g_free(path);
+            }
+            g_object_unref(f);
+        }
+        g_main_loop_quit(st->loop);
+    }, &st);
+    g_main_loop_run(st.loop);
+    g_main_loop_unref(st.loop);
+    g_object_unref(fd);
+    return st.result;
 }
 
 std::string chooseFile(GtkWindow* parent, const std::string& title, bool save, const std::string& initial, const std::string& filterName,
                        const std::string& pattern) {
-    GtkFileChooserNative* n = gtk_file_chooser_native_new(title.c_str(), parent, save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
-                                                          save ? "_Save" : "_Open", "_Cancel");
-    if(save) gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(n), TRUE);
+    struct State {
+        GMainLoop* loop = g_main_loop_new(nullptr, FALSE);
+        std::string result;
+        bool save;
+    } st;
+    st.save = save;
+    GtkFileDialog* fd = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(fd, title.c_str());
     std::string init = expandHome(initial);
     if(!init.empty()) {
-        if(isDir(init))
-            gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(n), init.c_str());
-        else {
-            std::string dir = dirName(init);
-            if(isDir(dir)) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(n), dir.c_str());
-            if(save) gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(n), baseName(init).c_str());
+        std::string dir = isDir(init) ? init : dirName(init);
+        if(isDir(dir)) {
+            GFile* f = g_file_new_for_path(dir.c_str());
+            gtk_file_dialog_set_initial_folder(fd, f);
+            g_object_unref(f);
         }
+        if(save && !isDir(init)) gtk_file_dialog_set_initial_name(fd, baseName(init).c_str());
     }
     if(!pattern.empty()) {
         GtkFileFilter* f = gtk_file_filter_new();
         gtk_file_filter_set_name(f, filterName.c_str());
         for(auto& p : split(pattern, ';', true)) gtk_file_filter_add_pattern(f, p.c_str());
-        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(n), f);
+        GListStore* filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+        g_list_store_append(filters, f);
+        gtk_file_dialog_set_filters(fd, G_LIST_MODEL(filters));
+        gtk_file_dialog_set_default_filter(fd, f);
+        g_object_unref(filters);
+        g_object_unref(f);
     }
-    std::string result;
-    if(gtk_native_dialog_run(GTK_NATIVE_DIALOG(n)) == GTK_RESPONSE_ACCEPT) {
-        gchar* f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(n));
-        if(f) result = f;
-        g_free(f);
-    }
-    g_object_unref(n);
-    return result;
+    auto done = [](GObject* src, GAsyncResult* res, gpointer p) {
+        auto* st = static_cast<State*>(p);
+        GFile* f = st->save ? gtk_file_dialog_save_finish(GTK_FILE_DIALOG(src), res, nullptr) : gtk_file_dialog_open_finish(GTK_FILE_DIALOG(src), res, nullptr);
+        if(f) {
+            if(char* path = g_file_get_path(f)) {
+                st->result = path;
+                g_free(path);
+            }
+            g_object_unref(f);
+        }
+        g_main_loop_quit(st->loop);
+    };
+    if(save)
+        gtk_file_dialog_save(fd, parent, nullptr, done, &st);
+    else
+        gtk_file_dialog_open(fd, parent, nullptr, done, &st);
+    g_main_loop_run(st.loop);
+    g_main_loop_unref(st.loop);
+    g_object_unref(fd);
+    return st.result;
 }
 
 void copyToClipboard(const std::string& text) {
-    GtkClipboard* c = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    gtk_clipboard_set_text(c, text.c_str(), (gint)text.size());
+    gdk_clipboard_set_text(gdk_display_get_clipboard(gdk_display_get_default()), text.c_str());
 }
 
 // ---- images ----------------------------------------------------------------
@@ -490,12 +642,34 @@ GdkPixbuf* pixbufFromData(const std::string& data, int maxW, int maxH) {
 }
 
 GdkPixbuf* appIcon(int size) {
-    GtkIconTheme* theme = gtk_icon_theme_get_default();
-    GdkPixbuf* pb = gtk_icon_theme_load_icon(theme, "booru-grabber", size, (GtkIconLookupFlags)0, nullptr);
-    if(pb) return pb;
     std::string path = paths::findData("booru-grabber.png");
     if(path.empty()) return nullptr;
     return gdk_pixbuf_new_from_file_at_size(path.c_str(), size, size, nullptr);
+}
+
+GdkTexture* textureFromPixbuf(GdkPixbuf* p) {
+    if(!p) return nullptr;
+    GBytes* bytes = gdk_pixbuf_read_pixel_bytes(p);
+    GdkTexture* t = gdk_memory_texture_new(gdk_pixbuf_get_width(p), gdk_pixbuf_get_height(p),
+                                           gdk_pixbuf_get_has_alpha(p) ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8, bytes, (gsize)gdk_pixbuf_get_rowstride(p));
+    g_bytes_unref(bytes);
+    return t;
+}
+
+void imageSetPixbuf(GtkWidget* image, GdkPixbuf* p) {
+    GdkTexture* t = textureFromPixbuf(p);
+    if(GTK_IS_PICTURE(image))
+        gtk_picture_set_paintable(GTK_PICTURE(image), t ? GDK_PAINTABLE(t) : nullptr);
+    else
+        gtk_image_set_from_paintable(GTK_IMAGE(image), t ? GDK_PAINTABLE(t) : nullptr);
+    if(t) g_object_unref(t);
+}
+
+GtkWidget* imageFromPixbuf(GdkPixbuf* p) {
+    GtkWidget* i = gtk_image_new();
+    imageSetPixbuf(i, p);
+    if(p) gtk_image_set_pixel_size(GTK_IMAGE(i), std::max(gdk_pixbuf_get_width(p), gdk_pixbuf_get_height(p)));
+    return i;
 }
 
 // ---- tag colours -------------------------------------------------------------

@@ -10,7 +10,9 @@ static const char* kCss = R"CSS(
 .bg, .bg * { border-radius: 0; }
 .bg { background-color: @theme_bg_color; }
 .bg menu, .bg-menu, .bg-menu menuitem { border-radius: 0; }
-.bg-menu { background-color: @theme_bg_color; }
+.bg-menu, popover.bg-menu > contents { background-color: @theme_bg_color; border-radius: 0; padding: 2px; }
+.bg-menuitem { padding: 3px 12px; min-height: 0; border-radius: 0; }
+.bg-menuitem:hover { background-color: mix(@theme_bg_color, @theme_fg_color, 0.10); }
 .bg notebook > header { background-color: @theme_bg_color; }
 .bg notebook > header tab { padding: 4px 10px; min-height: 0; }
 .bg notebook > header tab button { padding: 0; min-height: 16px; min-width: 16px; }
@@ -65,12 +67,8 @@ static GtkCssProvider* g_dynamic = nullptr;
 
 void installStyle() {
     GtkCssProvider* p = gtk_css_provider_new();
-    GError* e = nullptr;
-    if(!gtk_css_provider_load_from_data(p, kCss, -1, &e)) {
-        g_printerr("booru-grabber: CSS error: %s\n", e->message);
-        g_error_free(e);
-    }
-    gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    gtk_css_provider_load_from_string(p, kCss);
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(p);
     updateDynamicStyle();
 }
@@ -96,9 +94,9 @@ void updateDynamicStyle() {
     }
     if(!g_dynamic) {
         g_dynamic = gtk_css_provider_new();
-        gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(g_dynamic), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(g_dynamic), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
     }
-    gtk_css_provider_load_from_data(g_dynamic, css.c_str(), -1, nullptr);
+    gtk_css_provider_load_from_string(g_dynamic, css.c_str());
 }
 
 GdkRGBA themeColor(GtkWidget* w, const char* name, const char* fallback) {

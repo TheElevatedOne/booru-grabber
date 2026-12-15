@@ -71,12 +71,9 @@ VideoPlayer::VideoPlayer() : m_impl(std::make_unique<Impl>()) {
     gtk_widget_set_vexpand(m_area, TRUE);
     m_impl->area = m_area;
     Impl* impl = m_impl.get();
-    on<gboolean, GtkWidget*, cairo_t*>(m_area, "draw", [impl](GtkWidget* w, cairo_t* cr) -> gboolean {
-        int aw = gtk_widget_get_allocated_width(w), ah = gtk_widget_get_allocated_height(w);
-        GtkStyleContext* ctx = gtk_widget_get_style_context(w);
-        gtk_render_background(ctx, cr, 0, 0, aw, ah);
+    onDraw(m_area, [impl](cairo_t* cr, int aw, int ah) {
         std::lock_guard<std::mutex> l(impl->mutex);
-        if(!impl->frame) return TRUE;
+        if(!impl->frame) return;
         int fw = cairo_image_surface_get_width(impl->frame), fh = cairo_image_surface_get_height(impl->frame);
         double scale = std::min((double)aw / fw, (double)ah / fh);
         cairo_translate(cr, (aw - fw * scale) / 2, (ah - fh * scale) / 2);
@@ -84,10 +81,9 @@ VideoPlayer::VideoPlayer() : m_impl(std::make_unique<Impl>()) {
         cairo_set_source_surface(cr, impl->frame, 0, 0);
         cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
         cairo_paint(cr);
-        return TRUE;
     });
-    onButtonPress(m_area, [this](GdkEventButton* e) {
-        if(e->button == 1 && e->type == GDK_BUTTON_PRESS) {
+    onButtonPress(m_area, [this](const Click& e) {
+        if(e.button == 1 && e.n == 1) {
             togglePause();
             return true;
         }
@@ -111,13 +107,13 @@ VideoPlayer::VideoPlayer() : m_impl(std::make_unique<Impl>()) {
     });
     m_time = label("0:00 / 0:00");
     m_muteBtn = gtk_toggle_button_new();
-    gtk_button_set_image(GTK_BUTTON(m_muteBtn), gtk_image_new_from_icon_name("audio-volume-high-symbolic", GTK_ICON_SIZE_BUTTON));
+    gtk_button_set_image(GTK_BUTTON(m_muteBtn), gtk_image_new_from_icon_name("audio-volume-high-symbolic"));
     gtk_widget_set_tooltip_text(m_muteBtn, "Mute");
     onToggled(m_muteBtn, [this] {
-        bool muted = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_muteBtn));
+        bool muted = toggleActive(m_muteBtn);
         if(m_impl->pipeline) g_object_set(m_impl->pipeline, "mute", muted, nullptr);
         gtk_button_set_image(GTK_BUTTON(m_muteBtn),
-                             gtk_image_new_from_icon_name(muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", GTK_ICON_SIZE_BUTTON));
+                             gtk_image_new_from_icon_name(muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic"));
     });
     gtk_box_pack_start(GTK_BOX(controls), m_playBtn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(controls), m_scale, TRUE, TRUE, 0);
@@ -163,7 +159,7 @@ void VideoPlayer::play(const std::string& file) {
     cb.new_sample = onSample;
     gst_app_sink_set_callbacks(GST_APP_SINK(sink), &cb, m_impl.get(), nullptr);
     gchar* uri = g_filename_to_uri(file.c_str(), nullptr, nullptr);
-    g_object_set(playbin, "uri", uri, "video-sink", sink, "mute", (gboolean)gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_muteBtn)), nullptr);
+    g_object_set(playbin, "uri", uri, "video-sink", sink, "mute", (gboolean)toggleActive(m_muteBtn), nullptr);
     g_free(uri);
     m_impl->pipeline = playbin;
     m_impl->paused = false;
@@ -183,7 +179,7 @@ void VideoPlayer::play(const std::string& file) {
     }, this);
     gst_object_unref(bus);
     gst_element_set_state(playbin, GST_STATE_PLAYING);
-    gtk_button_set_image(GTK_BUTTON(m_playBtn), gtk_image_new_from_icon_name("media-playback-pause-symbolic", GTK_ICON_SIZE_BUTTON));
+    gtk_button_set_image(GTK_BUTTON(m_playBtn), gtk_image_new_from_icon_name("media-playback-pause-symbolic"));
     m_timer = g_timeout_add(250, [](gpointer d) -> gboolean {
         static_cast<VideoPlayer*>(d)->updatePosition();
         return G_SOURCE_CONTINUE;
@@ -194,8 +190,7 @@ void VideoPlayer::togglePause() {
     if(!m_impl->pipeline) return;
     m_impl->paused = !m_impl->paused;
     gst_element_set_state(m_impl->pipeline, m_impl->paused ? GST_STATE_PAUSED : GST_STATE_PLAYING);
-    gtk_button_set_image(GTK_BUTTON(m_playBtn), gtk_image_new_from_icon_name(m_impl->paused ? "media-playback-start-symbolic" : "media-playback-pause-symbolic",
-                                                                             GTK_ICON_SIZE_BUTTON));
+    gtk_button_set_image(GTK_BUTTON(m_playBtn), gtk_image_new_from_icon_name(m_impl->paused ? "media-playback-start-symbolic" : "media-playback-pause-symbolic"));
 }
 
 static std::string formatTime(gint64 ns) {

@@ -98,10 +98,10 @@ bool editGroupDialog(GtkWindow* parent, DownloadQueryGroup& g, const std::string
     GtkWidget* page = spin(1, 100000, g.page);
     GtkWidget* perpage = spin(1, 1000, g.perpage);
     GtkWidget* all = gtk_check_button_new_with_label("All results");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(all), g.total < 0);
+    setToggleActive(all, g.total < 0);
     GtkWidget* total = spin(1, 10000000, g.total > 0 ? g.total : 100);
     gtk_widget_set_sensitive(total, g.total > 0);
-    onToggled(all, [all, total] { gtk_widget_set_sensitive(total, !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(all))); });
+    onToggled(all, [all, total] { gtk_widget_set_sensitive(total, !toggleActive(all)); });
     GtkWidget* totalRow = hbox(6);
     gtk_box_pack_start(GTK_BOX(totalRow), total, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(totalRow), all, FALSE, FALSE, 0);
@@ -109,9 +109,9 @@ bool editGroupDialog(GtkWindow* parent, DownloadQueryGroup& g, const std::string
     GtkWidget* folder = entry(g.path);
     GtkWidget* filter = entry(join(g.postFiltering, " "), "e.g. -rating:explicit width:>=1920");
     GtkWidget* blacklisted = gtk_check_button_new_with_label("Download blacklisted images");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(blacklisted), g.getBlacklisted);
+    setToggleActive(blacklisted, g.getBlacklisted);
     GtkWidget* galleries = gtk_check_button_new_with_label("Count a gallery as one result");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(galleries), g.galleriesCountAsOne);
+    setToggleActive(galleries, g.galleriesCountAsOne);
     int r = 0;
     gridRow(gr, r++, "Search", tags);
     gridRow(gr, r++, "Site", site);
@@ -132,12 +132,12 @@ bool editGroupDialog(GtkWindow* parent, DownloadQueryGroup& g, const std::string
         g.site = app().profile->site(comboId(site));
         g.page = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(page));
         g.perpage = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(perpage));
-        g.total = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(all)) ? -1 : gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(total));
+        g.total = toggleActive(all) ? -1 : gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(total));
         g.filename = entryText(filename);
         g.path = entryText(folder);
         g.postFiltering = split(entryText(filter), ' ', true);
-        g.getBlacklisted = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(blacklisted));
-        g.galleriesCountAsOne = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(galleries));
+        g.getBlacklisted = toggleActive(blacklisted);
+        g.galleriesCountAsOne = toggleActive(galleries);
     }
     gtk_widget_destroy(d);
     return ok && g.site;
@@ -189,11 +189,11 @@ bool editMonitorDialog(GtkWindow* parent, Monitor& m, bool standalone, std::stri
     gridRow(gr, r++, "Ignore images younger than", delay.box,
             "Images are only counted once they are older than this, so their tags are complete");
     GtkWidget* notify = gtk_check_button_new_with_label("Notify about new images");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(notify), m.notify);
+    setToggleActive(notify, m.notify);
     GtkWidget* download = gtk_check_button_new_with_label("Download new images");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(download), m.download);
+    setToggleActive(download, m.download);
     GtkWidget* blacklisted = gtk_check_button_new_with_label("Download blacklisted images");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(blacklisted), m.getBlacklisted);
+    setToggleActive(blacklisted, m.getBlacklisted);
     gtk_grid_attach(GTK_GRID(gr), notify, 1, r++, 1, 1);
     gtk_grid_attach(GTK_GRID(gr), download, 1, r++, 1, 1);
     gtk_grid_attach(GTK_GRID(gr), blacklisted, 1, r++, 1, 1);
@@ -214,9 +214,9 @@ bool editMonitorDialog(GtkWindow* parent, Monitor& m, bool standalone, std::stri
         m.sites = sites;
         m.interval = std::max(60, interval.seconds());
         m.delay = delay.seconds();
-        m.notify = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(notify));
-        m.download = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(download));
-        m.getBlacklisted = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(blacklisted));
+        m.notify = toggleActive(notify);
+        m.download = toggleActive(download);
+        m.getBlacklisted = toggleActive(blacklisted);
         m.pathOverride = entryText(folder);
         m.filenameOverride = entryText(filename);
     }
@@ -247,7 +247,7 @@ bool editFavoriteDialog(GtkWindow* parent, Favorite& f, bool isNew) {
     gtk_box_pack_start(GTK_BOX(imgRow), browse, FALSE, FALSE, 0);
     gridRow(gr, r++, "Thumbnail", imgRow);
     GtkWidget* monitor = gtk_check_button_new_with_label("Monitor this favorite for new images");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(monitor), !f.monitors.empty());
+    setToggleActive(monitor, !f.monitors.empty());
     gtk_grid_attach(GTK_GRID(gr), monitor, 1, r++, 1, 1);
     Monitor mon = f.monitors.empty() ? Monitor() : f.monitors[0];
     if(f.monitors.empty()) {
@@ -276,7 +276,7 @@ bool editFavoriteDialog(GtkWindow* parent, Favorite& f, bool isNew) {
             if(pb && ensureParent(dest) && gdk_pixbuf_save(pb, dest.c_str(), "png", nullptr, nullptr)) f.imagePath = dest;
             if(pb) g_object_unref(pb);
         }
-        if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(monitor))) {
+        if(toggleActive(monitor)) {
             if(f.monitors.empty())
                 f.monitors.push_back(mon);
             else
@@ -312,7 +312,9 @@ void showAbout(GtkWindow* parent) {
     gtk_about_dialog_set_authors(GTK_ABOUT_DIALOG(d), authors);
     GdkPixbuf* logo = appIcon(128);
     if(logo) {
-        gtk_about_dialog_set_logo(GTK_ABOUT_DIALOG(d), logo);
+        GdkTexture* t = textureFromPixbuf(logo);
+        gtk_about_dialog_set_logo(GTK_ABOUT_DIALOG(d), GDK_PAINTABLE(t));
+        g_object_unref(t);
         g_object_unref(logo);
     }
     gtk_dialog_run(GTK_DIALOG(d));

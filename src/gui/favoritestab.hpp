@@ -15,7 +15,7 @@ public:
     void refresh();
 
 private:
-    void favoriteMenu(const std::string& name, GdkEvent* e);
+    void favoriteMenu(const std::string& name, GtkWidget* at, double x, double y);
     MainWindow* m_window;
     GtkWidget *m_root, *m_flow, *m_sort, *m_reverse, *m_filter;
     int m_connection = 0;

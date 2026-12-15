@@ -3,6 +3,8 @@
 
 #include <gtk/gtk.h>
 
+#include "gui/gtkcompat.hpp"
+
 #include <functional>
 #include <memory>
 #include <string>
@@ -33,6 +35,7 @@ struct App {
 };
 App& app();
 int runDialog(GtkDialog* dialog);
+inline int gtk_dialog_run(GtkDialog* d) { return runDialog(d); }
 
 // ---- signals ---------------------------------------------------------------
 template <typename R, typename... Args>
@@ -58,8 +61,23 @@ gulong onActivate(GtkWidget* w, std::function<void()> f);  // GtkMenuItem / GtkE
 gulong onChanged(GtkWidget* w, std::function<void()> f);   // "changed"
 gulong onToggled(GtkWidget* w, std::function<void()> f);   // "toggled"
 gulong onDestroy(GtkWidget* w, std::function<void()> f);
-gulong onButtonPress(GtkWidget* w, std::function<bool(GdkEventButton*)> f);
-gulong onKeyPress(GtkWidget* w, std::function<bool(GdkEventKey*)> f);
+// A mouse click (GtkGestureClick on any button): button 1-3, n = 1 for single, 2 for double clicks
+struct Click {
+    int button = 1, n = 1;
+    double x = 0, y = 0;
+    GdkModifierType state = (GdkModifierType)0;
+};
+struct Key {
+    guint keyval = 0;
+    GdkModifierType state = (GdkModifierType)0;
+};
+// Return true to stop the event there
+void onButtonPress(GtkWidget* w, std::function<bool(const Click&)> f);
+void onKeyPress(GtkWidget* w, std::function<bool(const Key&)> f, bool capture = false);
+// GtkWindow "close-request" (GTK 3's delete-event): return true to keep the window
+void onCloseRequest(GtkWidget* window, std::function<bool()> f);
+// GtkDrawingArea draw function (GTK 3's "draw" signal)
+void onDraw(GtkWidget* area, std::function<void(cairo_t*, int width, int height)> f);
 
 // ---- builders --------------------------------------------------------------
 void addClass(GtkWidget* w, const char* cls);
@@ -71,10 +89,14 @@ GtkWidget* hbox(int spacing = 6);
 GtkWidget* vbox(int spacing = 6);
 GtkWidget* scrolled(GtkWidget* child, bool hscroll = false);
 GtkWidget* section(const std::string& title);  // bold label used as a section header
+// Pop-up menus: newMenu() gives a box that the menu*() helpers fill; popupMenu() shows it in a popover at x, y of
+// parent (or under parent when x < 0) and frees it once closed
+GtkWidget* newMenu();
 GtkWidget* menuItem(GtkWidget* menu, const std::string& text, std::function<void()> f);
 GtkWidget* checkMenuItem(GtkWidget* menu, const std::string& text, bool active, std::function<void(bool)> f);
+GtkWidget* subMenu(GtkWidget* menu, const std::string& text);  // a part that unfolds, filled like a menu
 void menuSeparator(GtkWidget* menu);
-void popupMenu(GtkWidget* menu, GdkEvent* event = nullptr);
+void popupMenu(GtkWidget* menu, GtkWidget* parent, double x = -1, double y = -1);
 // Window class (Wayland app_id): "booru-grabber" for the main window, "booru-grabber-<suffix>" for other window
 // types, "booru-grabber-dialog" for windows without one. installWindowClasses applies it to every window.
 void setWindowClass(GtkWidget* window, const std::string& suffix);
@@ -111,6 +133,9 @@ void copyToClipboard(const std::string& text);
 GdkPixbuf* pixbufFromData(const std::string& data, int maxW = 0, int maxH = 0);
 GdkPixbuf* scaleToFit(GdkPixbuf* src, int maxW, int maxH, bool upscale = false);  // new ref
 GdkPixbuf* appIcon(int size);
+GdkTexture* textureFromPixbuf(GdkPixbuf* p);  // new ref
+void imageSetPixbuf(GtkWidget* image, GdkPixbuf* p);  // GtkImage or GtkPicture
+GtkWidget* imageFromPixbuf(GdkPixbuf* p);
 
 // Colours of tag types and image states from the settings, falling back to theme-friendly defaults
 std::string tagColor(const std::string& key);

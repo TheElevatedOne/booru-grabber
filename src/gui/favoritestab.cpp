@@ -27,9 +27,9 @@ FavoritesTab::FavoritesTab(MainWindow* window) : m_window(window) {
     });
     gtk_box_pack_start(GTK_BOX(bar), m_sort, FALSE, FALSE, 0);
     m_reverse = gtk_check_button_new_with_label("Reverse");
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(m_reverse), s.getBool("Favorites/reverse", false));
+    setToggleActive(m_reverse, s.getBool("Favorites/reverse", false));
     onToggled(m_reverse, [this] {
-        app().profile->settings().setBool("Favorites/reverse", gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_reverse)));
+        app().profile->settings().setBool("Favorites/reverse", toggleActive(m_reverse));
         refresh();
     });
     gtk_box_pack_start(GTK_BOX(bar), m_reverse, FALSE, FALSE, 0);
@@ -91,11 +91,11 @@ void FavoritesTab::refresh() {
         if(order == "lastviewed") return a.lastViewed < b.lastViewed;
         return naturalCompare(toLower(a.name), toLower(b.name)) < 0;
     });
-    if(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(m_reverse))) std::reverse(favs.begin(), favs.end());
+    if(toggleActive(m_reverse)) std::reverse(favs.begin(), favs.end());
     std::string filter = toLower(entryText(m_filter));
     for(auto& f : favs) {
         if(!filter.empty() && !contains(toLower(f.name), filter)) continue;
-        GtkWidget* ev = gtk_event_box_new();
+        GtkWidget* ev = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         GtkWidget* card = vbox(4);
         addClass(card, "bg-favorite");
         int cumulated = 0;
@@ -104,10 +104,10 @@ void FavoritesTab::refresh() {
         GtkWidget* img;
         if(!f.imagePath.empty() && fileExists(f.imagePath)) {
             GdkPixbuf* pb = gdk_pixbuf_new_from_file_at_scale(f.imagePath.c_str(), 150, 150, TRUE, nullptr);
-            img = pb ? gtk_image_new_from_pixbuf(pb) : gtk_image_new_from_icon_name("starred-symbolic", GTK_ICON_SIZE_DIALOG);
+            img = pb ? gtk_image_new_from_pixbuf(pb) : gtk_image_new_from_icon_name("starred-symbolic");
             if(pb) g_object_unref(pb);
         } else {
-            img = gtk_image_new_from_icon_name("starred-symbolic", GTK_ICON_SIZE_DIALOG);
+            img = gtk_image_new_from_icon_name("starred-symbolic");
         }
         gtk_widget_set_size_request(img, 150, 150);
         gtk_box_pack_start(GTK_BOX(card), img, FALSE, FALSE, 0);
@@ -123,9 +123,9 @@ void FavoritesTab::refresh() {
         gtk_container_add(GTK_CONTAINER(ev), card);
         gtk_widget_set_tooltip_text(ev, f.name.c_str());
         std::string favName = f.name;
-        onButtonPress(ev, [this, favName](GdkEventButton* e) {
-            if(e->type != GDK_BUTTON_PRESS) return false;
-            if(e->button == 1 || e->button == 2) {
+        onButtonPress(ev, [this, favName, ev](const Click& e) {
+            if(e.n != 1) return false;
+            if(e.button == 1 || e.button == 2) {
                 Favorite* fav = app().profile->favorite(favName);
                 if(!fav) return true;
                 fav->lastViewed = DateTime::nowUtc();
@@ -133,13 +133,13 @@ void FavoritesTab::refresh() {
                 StringList sites = fav->sites;
                 std::string name = fav->name;
                 app().profile->syncFavorites();
-                SearchTab* tab = m_window->addSearchTab(split(name, ' ', true), sites, e->button == 1);
+                SearchTab* tab = m_window->addSearchTab(split(name, ' ', true), sites, e.button == 1);
                 (void)tab;
                 defer([] { app().profile->favoritesChanged.emit(); });
                 return true;
             }
-            if(e->button == 3) {
-                favoriteMenu(favName, (GdkEvent*)e);
+            if(e.button == 3) {
+                favoriteMenu(favName, ev, e.x, e.y);
                 return true;
             }
             return false;
@@ -150,15 +150,15 @@ void FavoritesTab::refresh() {
         GtkWidget* l = label("No favorites yet. Right-click a tag and choose \"Add to favorites\".", 0.5f);
         addClass(l, "bg-placeholder");
         gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
-        gtk_label_set_line_wrap_mode(GTK_LABEL(l), PANGO_WRAP_WORD_CHAR);
+        gtk_label_set_wrap_mode(GTK_LABEL(l), PANGO_WRAP_WORD_CHAR);
         gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER);
         gtk_container_add(GTK_CONTAINER(m_flow), l);
     }
     gtk_widget_show_all(m_flow);
 }
 
-void FavoritesTab::favoriteMenu(const std::string& name, GdkEvent* e) {
-    GtkWidget* menu = gtk_menu_new();
+void FavoritesTab::favoriteMenu(const std::string& name, GtkWidget* at, double x, double y) {
+    GtkWidget* menu = newMenu();
     menuItem(menu, "_Open", [this, name] { m_window->openSearch(name, true); });
     menuItem(menu, "_Edit…", [this, name] {
         Favorite* f = app().profile->favorite(name);
@@ -187,7 +187,7 @@ void FavoritesTab::favoriteMenu(const std::string& name, GdkEvent* e) {
     menuItem(menu, "_Remove", [this, name] {
         if(confirm(toplevel(m_root), "Remove favorite", "Remove \"" + name + "\" from the favorites?")) app().profile->removeFavorite(name);
     });
-    popupMenu(menu, e);
+    popupMenu(menu, at, x, y);
 }
 
 }  // namespace bg::gui

@@ -1,7 +1,7 @@
 #include "gui/loginbrowser.hpp"
 
 #ifdef BG_HAVE_WEBKIT
-#include <webkit2/webkit2.h>
+#include <webkit/webkit.h>
 
 #include <map>
 
@@ -25,19 +25,16 @@ bool loginBrowserAvailable() { return true; }
 namespace {
 
 // One browser profile for all sites, kept in the data folder: sign-ins survive restarts
-WebKitWebContext* context() {
-    static WebKitWebContext* ctx = nullptr;
-    if(ctx) return ctx;
+WebKitNetworkSession* session() {
+    static WebKitNetworkSession* ses = nullptr;
+    if(ses) return ses;
     std::string data = buildPath(paths::dataDir(), "webkit"), cache = buildPath(paths::cacheDir(), "webkit");
     mkpath(data);
-    WebKitWebsiteDataManager* manager =
-        webkit_website_data_manager_new("base-data-directory", data.c_str(), "base-cache-directory", cache.c_str(), nullptr);
-    ctx = webkit_web_context_new_with_website_data_manager(manager);
-    g_object_unref(manager);
-    WebKitCookieManager* cookies = webkit_web_context_get_cookie_manager(ctx);
+    ses = webkit_network_session_new(data.c_str(), cache.c_str());
+    WebKitCookieManager* cookies = webkit_network_session_get_cookie_manager(ses);
     webkit_cookie_manager_set_persistent_storage(cookies, buildPath(data, "cookies.sqlite").c_str(), WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE);
     webkit_cookie_manager_set_accept_policy(cookies, WEBKIT_COOKIE_POLICY_ACCEPT_NO_THIRD_PARTY);
-    return ctx;
+    return ses;
 }
 
 struct LoginWindow {
@@ -47,7 +44,7 @@ struct LoginWindow {
 };
 
 void collectCookies(LoginWindow* w) {
-    WebKitCookieManager* cm = webkit_web_context_get_cookie_manager(context());
+    WebKitCookieManager* cm = webkit_network_session_get_cookie_manager(session());
     std::string uri = "https://" + w->host + "/";
     gtk_label_set_text(GTK_LABEL(w->status), "Reading the cookies…");
     webkit_cookie_manager_get_cookies(cm, uri.c_str(), nullptr, [](GObject* src, GAsyncResult* res, gpointer p) {
@@ -90,7 +87,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
     auto* w = new LoginWindow{};
     w->host = host;
     w->done = std::move(done);
-    w->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    w->window = gtk_window_new();
     setWindowClass(w->window, "login");
     gtk_window_set_title(GTK_WINDOW(w->window), ("Sign in – " + host).c_str());
     gtk_window_set_transient_for(GTK_WINDOW(w->window), parent);
@@ -112,7 +109,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
     gtk_box_pack_start(GTK_BOX(bar), w->address, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(bar), use, FALSE, FALSE, 0);
 
-    w->view = webkit_web_view_new_with_context(context());
+    w->view = GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", session(), nullptr));
     w->status = label("Sign in or pass the site's check, then click \"Use this session\".");
     gtk_widget_set_halign(w->status, GTK_ALIGN_START);
     gtk_widget_set_margin_start(w->status, 6);
