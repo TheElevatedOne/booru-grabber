@@ -31,7 +31,9 @@ static void fillSites(GtkTreeStore* store, const StringList& checked, const std:
             all = all && on;
             gtk_tree_store_append(store, &it, &parent);
             std::string label = s->name() == s->url() ? s->url() : s->name() + " (" + s->url() + ")";
-            gtk_tree_store_set(store, &it, S_CHECK, on, S_NAME, label.c_str(), S_URL, s->url().c_str(), S_IS_SITE, TRUE, S_ICON, icon, -1);
+            GdkPixbuf* own = s->iconPath() != src->iconPath() ? gdk_pixbuf_new_from_file_at_size(s->iconPath().c_str(), 16, 16, nullptr) : nullptr;
+            gtk_tree_store_set(store, &it, S_CHECK, on, S_NAME, label.c_str(), S_URL, s->url().c_str(), S_IS_SITE, TRUE, S_ICON, own ? own : icon, -1);
+            if(own) g_object_unref(own);
         }
         gtk_tree_store_set(store, &parent, S_CHECK, all, -1);
         if(icon) g_object_unref(icon);

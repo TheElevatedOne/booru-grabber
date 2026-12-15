@@ -7,6 +7,9 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- Site sources from the Android app: Sankaku Complex now www.sankakucomplex.com (originals without signing in), NHentai API v2, ArtStation search, Newgrounds Art rewrite, rule34.xxx through its website first, shima.donmai.us, konachan.net, and the new sources Pixilart and Alpha Coders. exhentai.org and Anime pictures are gone. Sources can be plain `model.js` files shared with the Android app.
+- Sites can have their own icon (cum.st, pawchive.pw).
+- Site requests can carry a value fetched first: a page's `<meta>` tag (`meta:<name>@<path>`) or a key of a POST answer (`token:<key>@<path>`), kept 15 minutes.
 - **Settings → Saving → File types**: skip GIFs, videos, art program files (PSD, CLIP, KRA, XCF, SAI...), archives, audio or documents with one tick each, besides your own list of extensions.
 - Right-click menus in the batch download window (copy link / page link / file path, open in the browser, open the file or its folder), the Downloads tab lists (start, edit, reset, remove, copy, open folder) and the Monitors tab. The Menu key opens them too.
 - Browser sessions without exporting files: **Sites → Settings → Network → Import cookies** reads a site's cookies and the User-Agent straight from Firefox (and forks) or Chromium, Chrome, Brave, Vivaldi and Edge (Linux; on Windows only Firefox and browsers without app-bound encryption). **Sign in…** opens the site in a built-in browser window (WebKitGTK, Linux) and uses its session. CLI: `--import-browser=BROWSER[:PROFILE]`, `--list-browsers`.

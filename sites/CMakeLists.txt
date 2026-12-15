@@ -1,4 +1,4 @@
-# Compiles the TypeScript site sources into build/share/booru-grabber/sites and copies their
+# Compiles the TypeScript site sources (or copies model.js sources) into build/share/booru-grabber/sites and copies their
 # data files (sites.txt, supported.txt, icon.png, per-site defaults.ini and tag-types.txt).
 
 set(SITES_OUT ${BG_BUILD_DATA}/sites)
@@ -53,7 +53,7 @@ add_custom_target(sites ALL DEPENDS ${SITES_OUT}/helper.js)
 # Data files of the enabled sources
 file(GLOB _source_dirs LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
 foreach(_dir ${_source_dirs})
-  if(NOT IS_DIRECTORY ${_dir} OR NOT EXISTS ${_dir}/model.ts)
+  if(NOT IS_DIRECTORY ${_dir} OR (NOT EXISTS ${_dir}/model.ts AND NOT EXISTS ${_dir}/model.js))
     continue()
   endif()
   get_filename_component(_name ${_dir} NAME)
@@ -61,13 +61,14 @@ foreach(_dir ${_source_dirs})
   if(NOT _idx EQUAL -1)
     continue()
   endif()
-  foreach(_f sites.txt supported.txt icon.png)
+  # Sources kept as plain JavaScript (shared with the Android app) are copied as they are
+  foreach(_f sites.txt supported.txt icon.png model.js)
     if(EXISTS ${_dir}/${_f})
       configure_file(${_dir}/${_f} ${SITES_OUT}/${_name}/${_f} COPYONLY)
     endif()
   endforeach()
   # Recursive: some site folders are nested (www.newgrounds.com/art)
-  file(GLOB_RECURSE _site_files ${_dir}/defaults.ini ${_dir}/tag-types.txt)
+  file(GLOB_RECURSE _site_files ${_dir}/defaults.ini ${_dir}/tag-types.txt ${_dir}/*/icon.png)
   foreach(_f ${_site_files})
     file(RELATIVE_PATH _rel ${_dir} ${_f})
     configure_file(${_f} ${SITES_OUT}/${_name}/${_rel} COPYONLY)

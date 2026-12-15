@@ -55,6 +55,8 @@ public:
     std::string host() const;
     const std::string& userAgent() const { return m_userAgent; }
     Source* source() const { return m_source; }
+    // The site's own icon (sites/<Source>/<site>/icon.png), else its source's
+    std::string iconPath() const;
     Profile* profile() const { return m_profile; }
     Settings& settings() { return *m_settings; }
     const Settings& settings() const { return *m_settings; }
@@ -111,6 +113,11 @@ public:
 
 private:
     net::Request makeRequest(std::string url, const RequestOptions& opts);
+    // Header values "meta:<name>@<path>" (a page's <meta> content) and "token:<key>@<path>" (JSON key of a POST
+    // answer, e.g. ArtStation's CSRF token) are fetched first, then send runs; values are kept 15 minutes
+    std::shared_ptr<net::Reply> resolvePlaceholders(RequestOptions opts, std::function<std::shared_ptr<net::Reply>(const RequestOptions&)> send,
+                                                    net::Callback cb);
+    std::map<std::string, std::pair<gint64, std::string>> m_placeholderCache;
     void loginFinished(bool ok);
 
     std::string m_url, m_name, m_userAgent;

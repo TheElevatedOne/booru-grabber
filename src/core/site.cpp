@@ -705,17 +705,72 @@ net::Request Site::makeRequest(std::string url, const RequestOptions& opts) {
     return req;
 }
 
+std::shared_ptr<net::Reply> Site::resolvePlaceholders(RequestOptions opts, std::function<std::shared_ptr<net::Reply>(const RequestOptions&)> send,
+                                                      net::Callback cb) {
+    for(auto& [k, v] : opts.headers) {
+        bool meta = startsWith(v, "meta:"), token = startsWith(v, "token:");
+        if(!meta && !token) continue;
+        std::string spec = v.substr(meta ? 5 : 6);
+        size_t at = spec.find('@');
+        std::string name = spec.substr(0, at), path = at == std::string::npos ? "/" : spec.substr(at + 1);
+        std::string cacheKey = v;
+        auto cached = m_placeholderCache.find(cacheKey);
+        if(cached != m_placeholderCache.end() && g_get_monotonic_time() - cached->second.first < 15 * 60 * G_USEC_PER_SEC) {
+            v = cached->second.second;
+            continue;
+        }
+        std::string header = k;
+        std::weak_ptr<Site> weak = weak_from_this();
+        auto done = [weak, opts, send, cb, header, cacheKey, name, path, meta](const net::Response& r) mutable {
+            auto self = weak.lock();
+            if(!self || r.code == net::Error::Canceled) {
+                if(cb) cb(r);
+                return;
+            }
+            std::string value;
+            if(meta) {
+                std::string q = Regex::escape(name);
+                Regex a("<meta[^>]*name=[\"']" + q + "[\"'][^>]*content=[\"']([^\"']*)", true), b("<meta[^>]*content=[\"']([^\"']*)[\"'][^>]*name=[\"']" + q + "[\"']", true);
+                if(auto m = a.match(r.body)) value = m->groups[1];
+                else if(auto m2 = b.match(r.body)) value = m2->groups[1];
+            } else {
+                try {
+                    auto j = nlohmann::json::parse(r.body);
+                    if(j.is_object() && j.contains(name) && j[name].is_string()) value = j[name].get<std::string>();
+                } catch(...) {
+                }
+            }
+            if(value.empty())
+                log("[" + self->url() + "] No '" + name + "' from " + path + " (HTTP " + std::to_string(r.status) + ")", LogLevel::Warning);
+            else
+                self->m_placeholderCache[cacheKey] = {g_get_monotonic_time(), value};
+            opts.headers[header] = value;
+            self->resolvePlaceholders(opts, send, cb);  // the next placeholder, or the request itself
+        };
+        RequestOptions o;
+        o.autoLogin = false;
+        if(meta) return get(fixUrl(path), QueryType::Details, done, o);
+        o.headers["Accept"] = "application/json";
+        return post(fixUrl(path), "{}", "application/json", QueryType::Details, done, o);
+    }
+    return send(opts);
+}
+
 std::shared_ptr<net::Reply> Site::get(const std::string& url, QueryType type, net::Callback cb, RequestOptions opts) {
-    return m_scheduler.enqueue((int)type, makeRequest(url, opts), std::move(cb));
+    return resolvePlaceholders(std::move(opts), [this, url, type, cb](const RequestOptions& o) {
+        return m_scheduler.enqueue((int)type, makeRequest(url, o), cb);
+    }, cb);
 }
 
 std::shared_ptr<net::Reply> Site::post(const std::string& url, const std::string& body, const std::string& contentType, QueryType type,
                                        net::Callback cb, RequestOptions opts) {
-    net::Request req = makeRequest(url, opts);
-    req.method = "POST";
-    req.body = body;
-    req.contentType = contentType;
-    return m_scheduler.enqueue((int)type, std::move(req), std::move(cb));
+    return resolvePlaceholders(std::move(opts), [this, url, body, contentType, type, cb](const RequestOptions& o) {
+        net::Request req = makeRequest(url, o);
+        req.method = "POST";
+        req.body = body;
+        req.contentType = contentType;
+        return m_scheduler.enqueue((int)type, std::move(req), cb);
+    }, cb);
 }
 
 std::string Site::importBrowserSession(const std::string& file, int* cookieCount) {
@@ -762,6 +817,11 @@ std::vector<Api*> Site::loggedInApis() const {
 Api* Site::firstValidApi() const {
     auto apis = loggedInApis();
     return apis.empty() ? nullptr : apis.front();
+}
+
+std::string Site::iconPath() const {
+    std::string own = buildPath(m_readDir, "icon.png");
+    return fileExists(own) ? own : m_source->iconPath();
 }
 
 Api* Site::detailsApi() const {
