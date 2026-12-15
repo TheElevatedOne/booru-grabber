@@ -7,6 +7,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 
 ### Added
 
+- A folder for each search (**Settings → Saving**, on by default): files go to a folder named after the search's first 5 tags inside the download folder, unless the Destination field is filled in. "Get all" over several sites skips the sites that found nothing.
 - Sites that moved (chan.sankakucomplex.com, hijiribe/sonohara.donmai.us, api.rule34.xxx) keep their settings, sign-in and place in the picked sites under the new address.
 - Site sources from the Android app: Sankaku Complex now www.sankakucomplex.com (originals without signing in), NHentai API v2, ArtStation search, Newgrounds Art rewrite, rule34.xxx through its website first, shima.donmai.us, konachan.net, and the new sources Pixilart and Alpha Coders. exhentai.org and Anime pictures are gone. Sources can be plain `model.js` files shared with the Android app.
 - Sites can have their own icon (cum.st, pawchive.pw).

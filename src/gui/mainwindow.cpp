@@ -257,9 +257,12 @@ void MainWindow::buildSidebar() {
     gtk_box_pack_end(GTK_BOX(m_sidebar), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL), FALSE, FALSE, 0);
 }
 
-std::string MainWindow::destinationFolder() const {
+std::string MainWindow::destinationFolder(const StringList* search) const {
     std::string f = m_destFolder ? trim(entryText(m_destFolder)) : "";
-    return f.empty() ? app().profile->savePath() : expandHome(f);
+    if(!f.empty()) return expandHome(f);
+    // Only the base folder is set: each search gets its own folder in it
+    std::string sub = search ? app().profile->searchFolder(*search) : "";
+    return sub.empty() ? app().profile->savePath() : buildPath(app().profile->savePath(), sub);
 }
 
 std::string MainWindow::destinationFilename() const {
@@ -480,7 +483,7 @@ void MainWindow::addImageToDownloads(const ImagePtr& img) {
         g.total = -1;
         g.getBlacklisted = app().profile->settings().getBool("downloadblacklist", false);
         g.filename = destinationFilename();
-        g.path = destinationFolder();
+        g.path = destinationFolder(&img->search());
         app().queue->addGroup(g);
         setStatus("Added to the downloads: " + (img->name().empty() ? img->pageUrl() : img->name()));
         return;
@@ -489,7 +492,7 @@ void MainWindow::addImageToDownloads(const ImagePtr& img) {
     q.image = img;
     q.site = img->sitePtr();
     q.filename = destinationFilename();
-    q.path = destinationFolder();
+    q.path = destinationFolder(&img->search());
     app().queue->addUnique(q);
     setStatus("Added to the downloads: " + img->url());
 }
@@ -508,11 +511,13 @@ void MainWindow::addSearchToDownloads(SearchTab* tab, bool allPages) {
         g.page = 1;
         g.perpage = std::max(tab->perPage(), page->highLimit() > 0 ? std::min(page->highLimit(), 200) : tab->perPage());
         int count = page->imagesCount();
+        // A site that found nothing isn't queued; the others download as many as they found
+        if(count == 0 && page->images().empty()) continue;
         g.total = count > 0 ? count : -1;
         g.postFiltering = tab->postFilters();
         g.getBlacklisted = s.getBool("downloadblacklist", false);
         g.filename = destinationFilename();
-        g.path = destinationFolder();
+        g.path = destinationFolder(&g.query.tags);
         app().queue->addGroup(g);
     }
     showDownloads();

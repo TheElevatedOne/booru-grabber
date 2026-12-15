@@ -114,7 +114,10 @@ public:
     std::string configDir() const;
     std::string dataDir() const;
     std::string tempPath() const;
-    std::string savePath() const;  // Save/path, or $XDG_PICTURES_DIR/Booru Grabber when unset
+    std::string savePath() const;  // Save/path, or $XDG_PICTURES_DIR/booru-grabber when unset
+    // Folder (under the download folder) for a search's files when Save/autoFolder is on: its first
+    // Save/autoFolderTags tags joined by dashes, without unsafe characters ("" when off)
+    std::string searchFolder(const StringList& tags) const;
     void purgeTemp(int maxAgeSeconds);
 
     // Sources & sites

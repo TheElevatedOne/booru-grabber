@@ -205,6 +205,9 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     b.page(stack, "save", "Saving");
     b.header("Location");
     b.folder("Save/path", "Folder", p->savePath(), win);
+    b.boolean("Save/autoFolder", "A folder for each search", true,
+              "Files go to a folder named after the search's first tags (\"hornet_(hollow_knight)-rating_general\") inside this folder, unless the main window's Destination says otherwise");
+    b.integer("Save/autoFolderTags", "Tags in the folder name", 5, 1, 50);
     b.filename("Save/filename", "Filename", "%md5%.%ext%");
     b.folder("Save/path_favorites", "Folder for favorites", "", win);
     b.filename("Save/filename_favorites", "Filename for favorites", "");

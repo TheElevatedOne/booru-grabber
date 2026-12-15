@@ -30,7 +30,7 @@ public:
     void openViewer(const std::vector<ImagePtr>& images, size_t index, SearchTab* from = nullptr);
     void tagMenu(const std::string& tag, GdkEvent* event, SearchTab* from = nullptr);
     void openSearch(const std::string& tags, bool newTab, SearchTab* from = nullptr);
-    std::string destinationFolder() const;
+    std::string destinationFolder(const StringList* search = nullptr) const;
     std::string destinationFilename() const;
     void addImageToDownloads(const ImagePtr& img);
     void addSearchToDownloads(SearchTab* tab, bool allPages);

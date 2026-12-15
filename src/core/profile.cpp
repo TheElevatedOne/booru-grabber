@@ -3,6 +3,8 @@
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 #include <set>
 
 #include "core/browsersession.hpp"
@@ -492,6 +494,26 @@ static void migrateRenamedSites(const StringList& roots, Settings& settings) {
         if(!contains(out, n)) out.push_back(n);
     }
     if(changed) settings.setList("sites", out);
+}
+
+std::string Profile::searchFolder(const StringList& tags) const {
+    const Settings& s = settings();
+    if(!s.getBool("Save/autoFolder", true)) return "";
+    int n = (int)std::clamp<long long>(s.getInt("Save/autoFolderTags", 5), 1, 50);
+    StringList parts;
+    for(auto& t : tags) {
+        if(t.empty() || t[0] == '-' || t[0] == '~' || (int)parts.size() >= n) continue;
+        std::string out;
+        for(unsigned char c : t) {
+            if(c == ':' || c == '/' || c == '\\' || c == ' ') out += '_';
+            else if(std::isalnum(c) || c >= 0x80 || std::strchr("_-().+=,[]", (char)c)) out += (char)c;
+        }
+        while(!out.empty() && std::strchr("._-", out.front())) out.erase(0, 1);
+        while(!out.empty() && std::strchr("._-", out.back())) out.pop_back();
+        if(!out.empty()) parts.push_back(out);
+    }
+    std::string f = join(parts, "-").substr(0, 150);
+    return f.empty() ? (tags.empty() ? "latest" : "search") : f;
 }
 
 void Profile::loadSources() {
