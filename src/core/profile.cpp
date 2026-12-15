@@ -451,10 +451,54 @@ void Profile::purgeTemp(int maxAge) {
     if(total) log("Temp directory purged of " + std::to_string(purged) + "/" + std::to_string(total) + " files", LogLevel::Info);
 }
 
+// Sites that moved to a new address (same list as the Android app's RENAMED_SITES)
+static const std::map<std::string, std::string>& renamedSites() {
+    static const std::map<std::string, std::string> renamed{
+        {"chan.sankakucomplex.com", "www.sankakucomplex.com"},
+        {"hijiribe.donmai.us", "shima.donmai.us"},
+        {"sonohara.donmai.us", "shima.donmai.us"},
+        {"api.rule34.xxx", "rule34.xxx"},
+    };
+    return renamed;
+}
+
+// The old address's settings, sign-in and data move to the new one, and it stays picked
+static void migrateRenamedSites(const StringList& roots, Settings& settings) {
+    for(auto& root : roots)
+        for(auto& src : listDir(root, true, false)) {
+            std::string dir = buildPath(root, src);
+            for(auto& [from, to] : renamedSites()) {
+                std::string a = buildPath(dir, from), b = buildPath(dir, to);
+                if(isDir(a) && !fileExists(b) && renameFile(a, b)) log("Site " + from + " moved to " + to, LogLevel::Info);
+            }
+            std::string list = buildPath(dir, "sites.txt");
+            if(!fileExists(list)) continue;
+            StringList lines = readLines(list), out;
+            bool changed = false;
+            for(auto& l : lines) {
+                auto it = renamedSites().find(trim(l));
+                std::string u = it == renamedSites().end() ? l : it->second;
+                changed = changed || u != l;
+                if(!contains(out, u)) out.push_back(u);
+            }
+            if(changed) writeFile(list, join(out, "\n") + "\n");
+        }
+    StringList picked = settings.getList("sites"), out;
+    bool changed = false;
+    for(auto& u : picked) {
+        auto it = renamedSites().find(u);
+        std::string n = it == renamedSites().end() ? u : it->second;
+        changed = changed || n != u;
+        if(!contains(out, n)) out.push_back(n);
+    }
+    if(changed) settings.setList("sites", out);
+}
+
 void Profile::loadSources() {
     std::string shared = paths::sitesDir();
     std::string userData = paths::userSitesDir();
     std::string userConfig = buildPath(configDir(), "sites");
+    migrateRenamedSites({userConfig, userData, buildPath(dataDir(), "sites")}, settings());
     StringList names = listDir(shared, true, false);
     for(auto& n : listDir(userData, true, false))
         if(fileExists(buildPath(userData, n + "/model.js")) && !contains(names, n)) names.push_back(n);
@@ -579,6 +623,10 @@ Source* Profile::source(const std::string& name) const {
 
 std::shared_ptr<Site> Profile::site(const std::string& url) const {
     auto it = m_sites.find(url);
+    if(it == m_sites.end()) {
+        auto renamed = renamedSites().find(url);
+        if(renamed != renamedSites().end()) it = m_sites.find(renamed->second);
+    }
     return it == m_sites.end() ? nullptr : it->second;
 }
 
