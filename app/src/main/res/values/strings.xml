@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Booru Grabber</string>
+    <string name="open_in_app">Open in Booru Grabber</string>
+    <string name="channel_downloads">Downloads</string>
+    <string name="channel_monitors">Monitors</string>
+    <string name="downloads_finished">Downloads finished</string>
+    <string name="downloads_summary">%1$d downloaded</string>
+    <string name="downloads_summary_failed">%1$d downloaded, %2$d failed</string>
+    <string name="pause">Pause</string>
+    <string name="group_progress">%1$d of %2$d images</string>
+    <string name="downloading_n">Downloading (%1$d left)</string>
+    <string name="monitor_new">%1$d new image(s)</string>
+    <string name="monitor_new_more">More than %1$d new image(s)</string>
+</resources>
