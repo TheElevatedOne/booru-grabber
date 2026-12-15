@@ -101,7 +101,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
     GtkWidget* back = button("", "go-previous-symbolic");
     GtkWidget* reload = button("", "view-refresh-symbolic");
     w->address = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(w->address), url.c_str());
+    gtk_entry_set_text((w->address), url.c_str());
     GtkWidget* use = button("Use this session", "emblem-ok-symbolic");
     gtk_widget_set_tooltip_text(use, "Take this window's cookies and User-Agent for the site and close it");
     gtk_box_pack_start(GTK_BOX(bar), back, FALSE, FALSE, 0);
@@ -130,7 +130,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
         webkit_web_view_load_uri(WEBKIT_WEB_VIEW(w->view), u.c_str());
     }), w);
     g_signal_connect(w->view, "load-changed", G_CALLBACK(+[](WebKitWebView* v, WebKitLoadEvent, LoginWindow* w) {
-        if(const char* u = webkit_web_view_get_uri(v)) gtk_entry_set_text(GTK_ENTRY(w->address), u);
+        if(const char* u = webkit_web_view_get_uri(v)) gtk_entry_set_text((w->address), u);
     }), w);
     webkit_web_view_load_uri(WEBKIT_WEB_VIEW(w->view), url.c_str());
     g_object_set_data(G_OBJECT(w->window), "bg-login", w);

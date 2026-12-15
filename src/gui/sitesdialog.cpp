@@ -75,7 +75,7 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
     auto checked = std::make_shared<StringList>(sites);
     GtkTreeStore* store = gtk_tree_store_new(S_COLS, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN, GDK_TYPE_PIXBUF);
     GtkWidget* filter = gtk_search_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(filter), "Filter sites");
+    g_object_set(filter, "placeholder-text", "Filter sites", nullptr);
     GtkWidget* view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(view), FALSE);
     GtkCellRenderer* toggle = gtk_cell_renderer_toggle_new();

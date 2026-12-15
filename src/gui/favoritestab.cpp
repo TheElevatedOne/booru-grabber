@@ -16,7 +16,7 @@ FavoritesTab::FavoritesTab(MainWindow* window) : m_window(window) {
     GtkWidget* bar = hbox(6);
     addClass(bar, "bg-toolbar");
     m_filter = gtk_search_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(m_filter), "Filter favorites");
+    g_object_set(m_filter, "placeholder-text", "Filter favorites", nullptr);
     onChanged(m_filter, [this] { refresh(); });
     gtk_box_pack_start(GTK_BOX(bar), m_filter, TRUE, TRUE, 0);
     m_sort = combo({"name", "note", "lastviewed"}, {"Name", "Note", "Last viewed"}, s.get("Favorites/order", "name"));
@@ -104,7 +104,7 @@ void FavoritesTab::refresh() {
         GtkWidget* img;
         if(!f.imagePath.empty() && fileExists(f.imagePath)) {
             GdkPixbuf* pb = gdk_pixbuf_new_from_file_at_scale(f.imagePath.c_str(), 150, 150, TRUE, nullptr);
-            img = pb ? gtk_image_new_from_pixbuf(pb) : gtk_image_new_from_icon_name("starred-symbolic");
+            img = pb ? imageFromPixbuf(pb) : gtk_image_new_from_icon_name("starred-symbolic");
             if(pb) g_object_unref(pb);
         } else {
             img = gtk_image_new_from_icon_name("starred-symbolic");

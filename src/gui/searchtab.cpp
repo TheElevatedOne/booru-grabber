@@ -74,7 +74,7 @@ static void attachCompletion(GtkWidget* entryWidget) {
             }
             std::string result = prefix + modifier + (value ? value : "") + " ";
             g_free(value);
-            gtk_entry_set_text(GTK_ENTRY(entryWidget), result.c_str());
+            gtk_entry_set_text((entryWidget), result.c_str());
             gtk_editable_set_position(GTK_EDITABLE(entryWidget), -1);
             return TRUE;
         });
@@ -88,7 +88,7 @@ SearchTab::SearchTab(MainWindow* window, const StringList& tags, const StringLis
     : m_window(window), m_sites(sites), m_gallery(gallery) {
     if(m_sites.empty()) m_sites = app().profile->settings().getList("sites", {"safebooru.org"});
     build();
-    if(!tags.empty()) gtk_entry_set_text(GTK_ENTRY(m_entry), (join(tags, " ") + " ").c_str());
+    if(!tags.empty()) gtk_entry_set_text((m_entry), (join(tags, " ") + " ").c_str());
     setSites(m_sites);
 }
 
@@ -107,7 +107,7 @@ void SearchTab::build() {
     addClass(bar, "bg-toolbar");
     m_entry = entry("", m_gallery ? "Gallery" : "Tags, e.g. cat_ears rating:general -comic");
     if(m_gallery) {
-        gtk_entry_set_text(GTK_ENTRY(m_entry), ("Gallery: " + m_gallery->name()).c_str());
+        gtk_entry_set_text((m_entry), ("Gallery: " + m_gallery->name()).c_str());
         gtk_widget_set_sensitive(m_entry, FALSE);
     } else {
         attachCompletion(m_entry);
@@ -238,7 +238,7 @@ std::string SearchTab::title() const {
 }
 
 std::string SearchTab::query() const { return entryText(m_entry); }
-void SearchTab::setQuery(const std::string& tags) { gtk_entry_set_text(GTK_ENTRY(m_entry), (trim(tags) + " ").c_str()); }
+void SearchTab::setQuery(const std::string& tags) { gtk_entry_set_text((m_entry), (trim(tags) + " ").c_str()); }
 void SearchTab::focusSearch() {
     gtk_widget_grab_focus(m_entry);
     gtk_editable_set_position(GTK_EDITABLE(m_entry), -1);
@@ -639,7 +639,7 @@ void SearchTab::fromJson(const nlohmann::json& j) {
         StringList pf;
         for(auto& t : j["postFiltering"])
             if(t.is_string()) pf.push_back(t.get<std::string>());
-        gtk_entry_set_text(GTK_ENTRY(m_postFilterEntry), join(pf, " ").c_str());
+        gtk_entry_set_text((m_postFilterEntry), join(pf, " ").c_str());
     }
     if(j.contains("mergeResults") && j["mergeResults"].is_boolean())
         setToggleActive(m_mergeCheck, j["mergeResults"].get<bool>());

@@ -77,7 +77,7 @@ static GtkWidget* folderRow(GtkWidget* entryWidget, GtkWidget* parentDialog) {
     GtkWidget* browse = iconButton("folder-open-symbolic", "Choose a folder");
     onClicked(browse, [entryWidget, parentDialog] {
         std::string f = chooseFolder(GTK_WINDOW(parentDialog), "Choose a folder", entryText(entryWidget));
-        if(!f.empty()) gtk_entry_set_text(GTK_ENTRY(entryWidget), f.c_str());
+        if(!f.empty()) gtk_entry_set_text((entryWidget), f.c_str());
     });
     gtk_box_pack_start(GTK_BOX(row), browse, FALSE, FALSE, 0);
     return row;
@@ -242,7 +242,7 @@ bool editFavoriteDialog(GtkWindow* parent, Favorite& f, bool isNew) {
     GtkWidget* browse = iconButton("document-open-symbolic", "Choose an image");
     onClicked(browse, [image, d] {
         std::string fsel = chooseFile(GTK_WINDOW(d), "Favorite thumbnail", false, entryText(image), "Images", "*.jpg;*.jpeg;*.png;*.gif;*.webp");
-        if(!fsel.empty()) gtk_entry_set_text(GTK_ENTRY(image), fsel.c_str());
+        if(!fsel.empty()) gtk_entry_set_text((image), fsel.c_str());
     });
     gtk_box_pack_start(GTK_BOX(imgRow), browse, FALSE, FALSE, 0);
     gridRow(gr, r++, "Thumbnail", imgRow);

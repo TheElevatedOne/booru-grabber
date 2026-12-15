@@ -75,7 +75,7 @@ struct Builder {
         GtkWidget* b = iconButton("folder-open-symbolic", "Choose a folder");
         onClicked(b, [e, parent] {
             std::string f = chooseFolder(parent, "Choose a folder", entryText(e));
-            if(!f.empty()) gtk_entry_set_text(GTK_ENTRY(e), f.c_str());
+            if(!f.empty()) gtk_entry_set_text((e), f.c_str());
         });
         gtk_box_pack_start(GTK_BOX(box), b, FALSE, FALSE, 0);
         gridRow(grid, row++, label, box);

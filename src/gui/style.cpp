@@ -9,8 +9,13 @@ namespace bg::gui {
 static const char* kCss = R"CSS(
 .bg, .bg * { border-radius: 0; }
 .bg { background-color: @theme_bg_color; }
+/* GTK 4 Adwaita colours lists with its own variables: follow the theme's named colours like the rest */
+.bg list, .bg listview, .bg row, .bg row label, .bg treeview.view, .bg-menu, .bg-menu label { color: @theme_fg_color; }
+.bg list, .bg listview { background-color: @theme_base_color; }
 .bg menu, .bg-menu, .bg-menu menuitem { border-radius: 0; }
 .bg-menu, popover.bg-menu > contents { background-color: @theme_bg_color; border-radius: 0; padding: 2px; }
+.bg-menubar menubutton > button { border-radius: 0; padding: 2px 10px; }
+.bg-menubar menubutton arrow { min-width: 0; min-height: 0; -gtk-icon-source: none; }
 .bg-menuitem { padding: 3px 12px; min-height: 0; border-radius: 0; }
 .bg-menuitem:hover { background-color: mix(@theme_bg_color, @theme_fg_color, 0.10); }
 .bg notebook > header { background-color: @theme_bg_color; }

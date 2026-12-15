@@ -72,9 +72,11 @@ void settle(int ms) {
 }
 
 void writeScreenshot(GtkWidget* w, const std::string& file) {
-    GskRenderer* renderer = w && gtk_widget_get_native(w) ? gtk_native_get_renderer(gtk_widget_get_native(w)) : nullptr;
     int width = w ? gtk_widget_get_width(w) : 0, height = w ? gtk_widget_get_height(w) : 0;
-    if(!renderer || width <= 0 || height <= 0) {
+    // A cairo renderer of our own: the display's (Broadway) can't give the pixels back
+    GskRenderer* renderer = gsk_cairo_renderer_new();
+    if(!gsk_renderer_realize_for_display(renderer, gdk_display_get_default(), nullptr) || width <= 0 || height <= 0) {
+        g_object_unref(renderer);
         log("Screenshot failed: nothing to capture", LogLevel::Error);
         return;
     }
@@ -84,6 +86,8 @@ void writeScreenshot(GtkWidget* w, const std::string& file) {
     GskRenderNode* node = gtk_snapshot_free_to_node(snap);
     if(!node) {
         g_object_unref(paintable);
+        gsk_renderer_unrealize(renderer);
+        g_object_unref(renderer);
         log("Screenshot failed: nothing drawn", LogLevel::Error);
         return;
     }
@@ -96,6 +100,8 @@ void writeScreenshot(GtkWidget* w, const std::string& file) {
     g_object_unref(tex);
     gsk_render_node_unref(node);
     g_object_unref(paintable);
+    gsk_renderer_unrealize(renderer);
+    g_object_unref(renderer);
 }
 
 #ifdef _WIN32

@@ -330,12 +330,12 @@ GtkWidget* spin(double min, double max, double value, double step) {
 
 GtkWidget* entry(const std::string& text, const std::string& placeholder) {
     GtkWidget* e = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(e), text.c_str());
+    gtk_entry_set_text((e), text.c_str());
     if(!placeholder.empty()) gtk_entry_set_placeholder_text(GTK_ENTRY(e), placeholder.c_str());
     return e;
 }
 
-std::string entryText(GtkWidget* e) { return gtk_entry_get_text(GTK_ENTRY(e)); }
+std::string entryText(GtkWidget* e) { return gtk_entry_get_text((e)); }
 
 GtkWidget* combo(const StringList& ids, const StringList& labels, const std::string& active) {
     GtkWidget* c = gtk_combo_box_text_new();
@@ -660,8 +660,11 @@ void imageSetPixbuf(GtkWidget* image, GdkPixbuf* p) {
     GdkTexture* t = textureFromPixbuf(p);
     if(GTK_IS_PICTURE(image))
         gtk_picture_set_paintable(GTK_PICTURE(image), t ? GDK_PAINTABLE(t) : nullptr);
-    else
+    else {
         gtk_image_set_from_paintable(GTK_IMAGE(image), t ? GDK_PAINTABLE(t) : nullptr);
+        // GtkImage draws paintables at the icon size: show the picture at its own size
+        if(p) gtk_image_set_pixel_size(GTK_IMAGE(image), std::max(gdk_pixbuf_get_width(p), gdk_pixbuf_get_height(p)));
+    }
     if(t) g_object_unref(t);
 }
 

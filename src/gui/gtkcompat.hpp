@@ -147,8 +147,8 @@ inline GtkWidget* gtk_widget_get_toplevel(GtkWidget* w) {
     return r ? GTK_WIDGET(r) : w;
 }
 
-inline const char* gtk_entry_get_text(GtkEntry* e) { return gtk_editable_get_text(GTK_EDITABLE(e)); }
-inline void gtk_entry_set_text(GtkEntry* e, const char* t) { gtk_editable_set_text(GTK_EDITABLE(e), t ? t : ""); }
+inline const char* gtk_entry_get_text(gpointer e) { return gtk_editable_get_text(GTK_EDITABLE(e)); }
+inline void gtk_entry_set_text(gpointer e, const char* t) { gtk_editable_set_text(GTK_EDITABLE(e), t ? t : ""); }
 
 inline void gtk_style_context_add_class_w(GtkWidget* w, const char* c) { gtk_widget_add_css_class(w, c); }
 
