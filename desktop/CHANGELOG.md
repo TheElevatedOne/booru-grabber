@@ -90,6 +90,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 
 ### Fixed
 
+- Sankaku Complex and Idol Complex sign-in trades the login token for the API token (`/sso/token-exchange`) like
+  the sites' own apps, so signed-in searches use your account. Failed sign-ins show the site's reason.
+
 - Quitting after the batch download window was opened crashed ("core dumped"): the window was freed after the download queue.
 - Doubled extensions in filenames (`a.jpeg.jpg`, `a.png.png`, `a.txt.jpg`) become one, and `%filename%` no longer keeps the original name's extensions.
 - pawchive: when the kemono/coomer archive copy of a missing file can't be reached (its file servers time out on some networks), it is given up at once and not tried again for other files, instead of three network retries per file.

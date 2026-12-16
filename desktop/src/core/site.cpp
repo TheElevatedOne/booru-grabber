@@ -180,7 +180,8 @@ public:
         DateTime now = DateTime::nowUtc();
         bool accessValid = !m_accessToken.empty() && (!m_accessExpiration.valid() || m_accessExpiration > now);
         bool refreshValid = !m_refreshToken.empty() && (!m_refreshExpiration.valid() || m_refreshExpiration > now);
-        if(!accessValid && refreshValid) {
+        // Sankaku: the API token comes from a token exchange, so sign in again with the password instead of refreshing
+        if(!accessValid && refreshValid && !usesExchange()) {
             refresh(true);
             return;
         }
@@ -202,8 +203,15 @@ public:
             }
             postForm(body, headers);
         } else if(type == "password_json") {
-            nlohmann::json j{{"login", m_site->setting("auth/pseudo")}, {"password", m_site->setting("auth/password")}};
-            postToken(j.dump(), "application/json", {}, false);
+            std::string user = m_site->setting("auth/pseudo");
+            nlohmann::json j{{"login", user}, {"password", m_site->setting("auth/password")}};
+            StringMap headers;
+            if(usesExchange()) {
+                // As Sankaku's web app signs in: the login server's token is then traded for the API's (exchangeToken)
+                j["mfaParams"] = {{"login", user}};
+                headers = {{"Platform", "web-app"}, {"Origin", m_site->baseUrl()}, {"Referer", m_site->baseUrl() + "/"}};
+            }
+            postToken(j.dump(), "application/json", headers, false);
         } else if(type == "refresh_token") {
             refresh(true);
         } else if(type == "authorization_code" || type == "pkce") {
@@ -216,7 +224,7 @@ public:
     void complementHeaders(StringMap& h) override {
         DateTime now = DateTime::nowUtc();
         bool refreshValid = !m_refreshToken.empty() && (!m_refreshExpiration.valid() || m_refreshExpiration > now);
-        if(refreshValid && m_accessExpiration.valid() && m_accessExpiration <= now) refresh(false);
+        if(refreshValid && m_accessExpiration.valid() && m_accessExpiration <= now && !usesExchange()) refresh(false);
         if(!m_accessToken.empty()) h["Authorization"] = "Bearer " + m_accessToken;
     }
 
@@ -233,6 +241,28 @@ private:
     void removeAll() {
         auto& v = pendingCallbacks();
         v.erase(std::remove(v.begin(), v.end(), this), v.end());
+    }
+
+    bool usesExchange() const { return m_auth->authType == "password_json" && !m_site->setting("login/exchangeUrl").empty(); }
+
+    // Sankaku: POST /sso/token-exchange with the login server's token gives the token the API accepts
+    void exchangeToken() {
+        net::Request req;
+        req.url = m_site->fixUrl(m_site->setting("login/exchangeUrl"));
+        req.method = "POST";
+        req.body = nlohmann::json{{"access_token", m_accessToken}, {"client_id", m_site->setting("login/exchangeClientId")}, {"url", m_site->baseUrl()}}.dump();
+        req.contentType = "application/json";
+        req.headers = m_site->requestHeaders();
+        for(auto& [k, v] : StringMap{{"Accept", "application/vnd.sankaku.api+json;v=2"}, {"Api-Version", "2"}, {"Platform", "web-app"},
+                                     {"Client-Type", "non-premium"}, {"Origin", m_site->baseUrl()}, {"Referer", m_site->baseUrl() + "/"}})
+            req.headers[k] = v;
+        std::weak_ptr<Site> weak = m_site->shared_from_this();
+        m_reply = net::Session::instance().send(req, [this, weak](const net::Response& r) {
+            if(!weak.lock()) return;
+            bool ok = readResponse(r);
+            if(!ok) log("[" + m_site->url() + "] Token exchange failed (HTTP " + std::to_string(r.status) + ")", LogLevel::Warning);
+            finish(ok);
+        });
     }
 
     void finish(bool ok) {
@@ -272,6 +302,8 @@ private:
             bool ok = readResponse(r);
             if(isRefresh)
                 refreshFinished(ok);
+            else if(ok && usesExchange())
+                exchangeToken();
             else
                 finish(ok);
         });
@@ -354,8 +386,13 @@ private:
         if(!j.is_object()) return false;
         if(!j.contains("token_type") && j.contains("response") && j["response"].is_object()) j = j["response"];
         if(!j.contains("token_type")) {
-            if(j.contains("error")) log("[" + m_site->url() + "] Error during OAuth2 login: " + j["error"].dump(), LogLevel::Warning);
-            else log("[" + m_site->url() + "] No OAuth2 token type received", LogLevel::Warning);
+            std::string why;
+            for(const char* k : {"error_description", "message", "error", "code"})
+                if(why.empty() && j.contains(k) && !j[k].is_null()) why = j[k].is_string() ? j[k].get<std::string>() : j[k].dump();
+            if(!why.empty())
+                log("[" + m_site->url() + "] Error during OAuth2 login (HTTP " + std::to_string(r.status) + "): " + why, LogLevel::Warning);
+            else
+                log("[" + m_site->url() + "] No OAuth2 token type received (HTTP " + std::to_string(r.status) + ")", LogLevel::Warning);
             return false;
         }
         if(toLower(j["token_type"].get<std::string>()) != "bearer") {
@@ -371,7 +408,7 @@ private:
             s.set("auth/refreshToken", m_refreshToken);
         }
         long long expiresIn = 0;
-        for(const char* k : {"expires_in", "expires"})
+        for(const char* k : {"expires_in", "expires", "access_token_ttl"})
             if(j.contains(k) && j[k].is_number()) expiresIn = j[k].get<long long>();
         m_accessExpiration = expiresIn > 0 ? DateTime::nowUtc().addSecs(expiresIn) : jwtExpiration(m_accessToken);
         if(m_accessExpiration.valid()) {
