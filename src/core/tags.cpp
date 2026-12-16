@@ -1,10 +1,12 @@
 #include "core/tags.hpp"
 
+#include <glib.h>
 #include <sqlite3.h>
 
 #include <algorithm>
 
 #include "core/logger.hpp"
+#include "core/util.hpp"
 
 namespace bg {
 
@@ -32,9 +34,19 @@ int TagType::number() const {
 Tag::Tag(const std::string& text, const TagType& type, int count, StringList related)
     : Tag(0, text, type, count, std::move(related)) {}
 
+// "female_%28lore%29" -> "female_(lore)": some sites (e621's HTML) give tag names URL-encoded. Only when every
+// '%' starts an escape, so names with a real '%' ("100%_orange_juice") stay as they are.
+static std::string decodeTagEscapes(const std::string& s) {
+    if(s.find('%') == std::string::npos) return s;
+    for(size_t i = 0; i < s.size(); ++i)
+        if(s[i] == '%' && (i + 2 >= s.size() || !g_ascii_isxdigit(s[i + 1]) || !g_ascii_isxdigit(s[i + 2]))) return s;
+    std::string d = urlDecode(s);
+    return g_utf8_validate(d.c_str(), (gssize)d.size(), nullptr) ? d : s;
+}
+
 Tag::Tag(int id, const std::string& text, const TagType& type, int count, StringList related)
     : m_id(id), m_type(type), m_count(count), m_related(std::move(related)) {
-    m_text = replaceAll(decodeHtmlEntities(text), " ", "_");
+    m_text = replaceAll(decodeTagEscapes(decodeHtmlEntities(text)), " ", "_");
     if(m_type.isUnknown() || m_type.name() == "origin") {
         // Some artist names end with " (artist)"
         if(endsWith(m_text, "(artist)")) m_type = TagType("artist");

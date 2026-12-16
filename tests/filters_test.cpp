@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/tags.hpp"
 #include "core/filters.hpp"
 
 using namespace bg;
@@ -37,4 +38,11 @@ TEST_CASE("Post-filters") {
     REQUIRE(PostFilter("tag4 | tag5").match(t).size() == 1);
     REQUIRE(PostFilter(StringList{"%rating%"}).match(t).empty());
     REQUIRE(PostFilter(StringList{"%nothing%"}).match(t).size() == 1);
+}
+
+TEST_CASE("URL-encoded tag names") {
+    REQUIRE(Tag("female_%28lore%29").text() == "female_(lore)");
+    REQUIRE(Tag("1%3A1").text() == "1:1");
+    REQUIRE(Tag("100%_orange_juice").text() == "100%_orange_juice");
+    REQUIRE(Tag("cat ears").text() == "cat_ears");
 }
