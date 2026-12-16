@@ -19,4 +19,8 @@ scripts unchanged. It shares its version number and release with the desktop pro
 - Cloudflare and DDoS-Guard checks passed in a hidden in-app browser.
 - Conversions: Pixiv ugoira → MP4, WebM → MP4, image format conversion, tags in image metadata and tag `.txt` files.
 - Monitors that check saved searches on a timer, notify you and can download new images.
+- Each batch download can be paused and resumed on its own (the button left of it, or its menu); a resumed batch
+  goes on where it stopped instead of counting its files again.
+- The "Now downloading" panel has one row per simultaneous download (it folds past 4; tap its header to show all),
+  and finished files leave it right away even in a download folder with hundreds of files.
 - Material 3 with dynamic colour and a themed icon.

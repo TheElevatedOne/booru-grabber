@@ -20,6 +20,9 @@ import java.io.File
 class Storage(private val context: Context, private val profile: Profile) {
     private val resolver get() = context.contentResolver
     private val dirCache = HashMap<String, String>() // relative dir -> document id (tree mode)
+    // Folder listings (tree mode): document id -> (time read, name -> document id). Asking the provider for one file
+    // means listing the whole folder, so a folder with hundreds of downloads made every saved file wait seconds.
+    private val listings = HashMap<String, Pair<Long, HashMap<String, String>>>()
 
     val treeUri: Uri? get() = profile.settings.get("Save/treeUri").takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
 
@@ -29,6 +32,7 @@ class Storage(private val context: Context, private val profile: Profile) {
 
     fun setTree(uri: Uri?) {
         synchronized(dirCache) { dirCache.clear() }
+        synchronized(listings) { listings.clear() }
         if (uri == null) profile.settings.remove("Save/treeUri") else profile.settings.set("Save/treeUri", uri.toString())
     }
 
@@ -69,11 +73,19 @@ class Storage(private val context: Context, private val profile: Profile) {
     // ---- tree (SAF) ------------------------------------------------------------------------------
 
     private fun childId(tree: Uri, parentId: String, name: String): String? {
+        val now = System.currentTimeMillis()
+        synchronized(listings) { listings[parentId]?.takeIf { now - it.first < LISTING_TTL_MS }?.let { return it.second[name] } }
+        val names = HashMap<String, String>()
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
         resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-            while (c.moveToNext()) if (c.getString(1) == name) return c.getString(0)
-        }
-        return null
+            while (c.moveToNext()) c.getString(1)?.let { names[it] = c.getString(0) }
+        } ?: return null
+        synchronized(listings) { listings[parentId] = now to names }
+        return names[name]
+    }
+
+    private fun remember(parentId: String, name: String, id: String) {
+        synchronized(listings) { listings[parentId]?.second?.put(name, id) }
     }
 
     private fun dirId(tree: Uri, relDir: String, create: Boolean): String? {
@@ -85,6 +97,7 @@ class Storage(private val context: Context, private val profile: Profile) {
         if (id == null && create) {
             val uri = DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, parent), DocumentsContract.Document.MIME_TYPE_DIR, name)
             id = uri?.let { DocumentsContract.getDocumentId(it) }
+            if (id != null) remember(parent, name, id)
         }
         if (id != null) synchronized(dirCache) { dirCache[relDir] = id }
         return id
@@ -149,6 +162,7 @@ class Storage(private val context: Context, private val profile: Profile) {
                 // Providers may rename (name (1).jpg) or change the extension: keep what was actually written
                 val actual = DocumentsContract.getDocumentId(uri)
                 val shown = resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                remember(dirId, shown ?: name, actual)
                 return "tree:" + (if (dir.isEmpty()) "" else "$dir/") + (shown ?: actual.substringAfterLast('/'))
             }
             val (coll, top) = msCollection(m)
@@ -173,6 +187,7 @@ class Storage(private val context: Context, private val profile: Profile) {
     }
 
     fun delete(path: String): Boolean = try {
+        synchronized(listings) { listings.clear() }
         uri(path)?.let {
             if (path.startsWith("tree:") || (treeUri != null && !path.startsWith("ms:"))) DocumentsContract.deleteDocument(resolver, it)
             else resolver.delete(it, null, null) > 0
@@ -183,5 +198,7 @@ class Storage(private val context: Context, private val profile: Profile) {
 
     companion object {
         const val FOLDER = "Booru Grabber"
+        /** Files deleted outside the app show up as missing again after this long */
+        private const val LISTING_TTL_MS = 120_000L
     }
 }

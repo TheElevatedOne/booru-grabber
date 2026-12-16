@@ -44,6 +44,15 @@ data class Counters(
         r == SaveResult.NotFound -> copy(notFound = notFound + 1)
         else -> copy(errors = errors + 1)
     }
+
+    fun toJson() = jsonOf("downloaded" to downloaded, "alreadyExists" to alreadyExists, "ignored" to ignored, "notFound" to notFound, "errors" to errors)
+
+    companion object {
+        fun fromJson(j: JsonElement?): Counters {
+            val o = j.obj ?: return Counters()
+            return Counters(o["downloaded"].int ?: 0, o["alreadyExists"].int ?: 0, o["ignored"].int ?: 0, o["notFound"].int ?: 0, o["errors"].int ?: 0)
+        }
+    }
 }
 
 /** A batch download: a search on one site, N images from page P */
@@ -65,12 +74,14 @@ data class GroupItem(
     val processed: Int = 0,
     val found: Int = 0,
     val message: String = "",
+    /** Paused on its own (not by pausing the whole queue): stays paused until resumed */
+    val held: Boolean = false,
 ) {
     fun toJson() = jsonOf(
         "id" to id, "site" to site, "query" to query, "title" to title, "page" to page, "perpage" to perPage, "total" to total,
         "postFiltering" to postFiltering, "getBlacklisted" to getBlacklisted, "galleriesCountAsOne" to galleriesCountAsOne,
         "filename" to filename, "path" to path, "status" to (if (status == ItemStatus.Running) ItemStatus.Pending else status).name,
-        "processed" to processed,
+        "processed" to processed, "held" to held, "counters" to counters.toJson(),
     )
 
     companion object {
@@ -80,7 +91,8 @@ data class GroupItem(
                 o["id"].str ?: uuid(), o["site"].str ?: return null, o["query"].obj ?: JsonObject(emptyMap()), o["title"].str ?: "",
                 o["page"].int ?: 1, o["perpage"].int ?: 20, o["total"].int ?: 20, o["postFiltering"].stringList(), o["getBlacklisted"].bool,
                 o["galleriesCountAsOne"]?.bool ?: true, o["filename"].str ?: "%md5%.%ext%", o["path"].str ?: "",
-                runCatching { ItemStatus.valueOf(o["status"].str ?: "") }.getOrDefault(ItemStatus.Pending), processed = o["processed"].int ?: 0,
+                runCatching { ItemStatus.valueOf(o["status"].str ?: "") }.getOrDefault(ItemStatus.Pending),
+                counters = Counters.fromJson(o["counters"]), processed = o["processed"].int ?: 0, held = o["held"].bool,
             )
         }
     }
@@ -127,6 +139,8 @@ class DownloadQueue(private val profile: Profile) {
     /** Images saved this session: key -> stored path (for "downloaded" badges in the grids) */
     val saved = MutableStateFlow<Map<String, String>>(emptyMap())
     private var job: Job? = null
+    @Volatile private var groupJob: Job? = null
+    @Volatile private var runningGroupId: String? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     var onStateChanged: (() -> Unit)? = null
 
@@ -209,8 +223,23 @@ class DownloadQueue(private val profile: Profile) {
         save()
     }
 
+    /** Pauses one batch; the queue goes on with the others */
+    fun pauseGroup(id: String) {
+        val g = groups.value.firstOrNull { it.id == id } ?: return
+        if (g.status == ItemStatus.Done || g.status == ItemStatus.Failed) return
+        updateGroup(id) { it.copy(held = true, status = if (it.status == ItemStatus.Running) it.status else ItemStatus.Paused) }
+        if (g.status == ItemStatus.Running && runningGroupId == id) groupJob?.cancel()
+        save()
+    }
+
+    /** Lets a paused batch run again, where it stopped; the caller starts the service */
+    fun resumeGroup(id: String) {
+        updateGroup(id) { if (it.status == ItemStatus.Paused) it.copy(held = false, status = ItemStatus.Pending) else it.copy(held = false) }
+        save()
+    }
+
     fun retry(id: String) {
-        groups.update { l -> l.map { if (it.id == id) it.copy(status = ItemStatus.Pending, counters = Counters(), processed = 0, message = "") else it } }
+        groups.update { l -> l.map { if (it.id == id) it.copy(status = ItemStatus.Pending, counters = Counters(), processed = 0, message = "", held = false) else it } }
         singles.update { l -> l.map { if (it.id == id) it.copy(status = ItemStatus.Pending, result = "") else it } }
         save()
         onStateChanged?.invoke()
@@ -235,14 +264,22 @@ class DownloadQueue(private val profile: Profile) {
     suspend fun run() {
         if (_running.value) return
         _running.value = true
-        groups.update { l -> l.map { if (it.status == ItemStatus.Paused) it.copy(status = ItemStatus.Pending) else it } }
+        groups.update { l -> l.map { if (it.status == ItemStatus.Paused && !it.held) it.copy(status = ItemStatus.Pending) else it } }
         try {
             coroutineScope {
                 job = coroutineContext[Job]
                 runSingles()
                 while (isActive) {
-                    val next = groups.value.firstOrNull { it.status == ItemStatus.Pending } ?: break
-                    runGroup(next)
+                    val next = groups.value.firstOrNull { it.status == ItemStatus.Pending && !it.held } ?: break
+                    // Its own job, so pausing this batch alone (pauseGroup) cancels only it
+                    val gj = launch { runGroup(next) }
+                    groupJob = gj
+                    runningGroupId = next.id
+                    gj.join()
+                    groupJob = null
+                    runningGroupId = null
+                    updateGroup(next.id) { if (it.held && it.status == ItemStatus.Running) it.copy(status = ItemStatus.Paused) else it }
+                    save()
                 }
                 runSingles()
             }
@@ -315,7 +352,10 @@ class DownloadQueue(private val profile: Profile) {
     }
 
     private suspend fun runGroup(g: GroupItem) = coroutineScope {
-        updateGroup(g.id) { it.copy(status = ItemStatus.Running, counters = Counters(), processed = 0, found = 0, message = "") }
+        // A paused batch goes on where it stopped: the first `resumeFrom` images were handled before, so the ones still
+        // there are not counted again (a new file among them still is)
+        val resumeFrom = g.processed
+        updateGroup(g.id) { it.copy(status = ItemStatus.Running, found = 0, message = "") }
         val site = profile.site(g.site)
         if (site == null) {
             updateGroup(g.id) { it.copy(status = ItemStatus.Failed, message = "Unknown site ${g.site}") }
@@ -370,7 +410,8 @@ class DownloadQueue(private val profile: Profile) {
                 try {
                     val res = downloadOne(img, g.filename, g.path, c, "${site?.name ?: g.site} #${img.id.takeIf { it > 0 } ?: img.md5.take(8)}", img.url(io.github.theelevatedone.boorugrabber.core.SizeType.Thumbnail), g.getBlacklisted)
                     val r = res.firstOrNull()?.result ?: SaveResult.Error
-                    updateGroup(g.id) { it.copy(counters = it.counters.add(r), processed = it.processed + 1) }
+                    if (c > resumeFrom) updateGroup(g.id) { it.copy(counters = it.counters.add(r), processed = it.processed + 1) }
+                    else if (r == SaveResult.Saved) updateGroup(g.id) { it.copy(counters = it.counters.add(r)) }
                 } finally {
                     sem.release()
                 }
@@ -378,7 +419,7 @@ class DownloadQueue(private val profile: Profile) {
         }
         producer.join()
         workers.forEach { it.join() }
-        updateGroup(g.id) { it.copy(status = if (it.counters.errors > 0 && it.counters.downloaded == 0 && it.counters.alreadyExists == 0) ItemStatus.Failed else ItemStatus.Done) }
+        updateGroup(g.id) { it.copy(processed = maxOf(it.processed, count), status = if (it.counters.errors > 0 && it.counters.downloaded == 0 && it.counters.alreadyExists == 0) ItemStatus.Failed else ItemStatus.Done) }
         save()
     }
 

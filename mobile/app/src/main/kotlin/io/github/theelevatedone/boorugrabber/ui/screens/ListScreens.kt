@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
@@ -394,10 +396,22 @@ fun DownloadsScreen(nav: NavHostController, modifier: Modifier) {
 
 @Composable
 private fun ActivePanel(active: List<io.github.theelevatedone.boorugrabber.download.ActiveDownload>) {
-    val slots = App.profile.settings.getInt("Save/simultaneous", 4).toInt().coerceIn(1, 3)
+    // One row per simultaneous download, so the panel keeps its height while files come and go; past 4 rows it
+    // folds, and tapping the header shows them all
+    val simultaneous = App.profile.settings.getInt("Save/simultaneous", 4).toInt().coerceIn(1, 16)
+    var expanded by remember { mutableStateOf(false) }
+    val foldable = simultaneous > 4
+    val slots = if (foldable && !expanded) 4 else simultaneous
     androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            Header("Now downloading" + if (active.size > slots) " (${active.size})" else "")
+            Row(
+                Modifier.fillMaxWidth().then(if (foldable) Modifier.clickable { expanded = !expanded } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { Header("Now downloading (${active.size})") }
+                if (foldable) Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) "Show fewer" else "Show all",
+                    Modifier.padding(end = 16.dp))
+            }
             for (i in 0 until slots) {
                 val a = active.getOrNull(i)
                 Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -436,6 +450,7 @@ private fun Header(text: String) {
 
 @Composable
 private fun GroupRow(g: GroupItem) {
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Box {
         val site = App.profile.site(g.site)
@@ -462,10 +477,23 @@ private fun GroupRow(g: GroupItem) {
                     Text(g.filename, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            leadingContent = { Icon(statusIcon(g.status), null) },
+            leadingContent = {
+                // Pause or resume this batch alone
+                val pausable = g.status == ItemStatus.Running || (g.status == ItemStatus.Pending && !g.held)
+                val resumable = g.status == ItemStatus.Paused
+                if (pausable || resumable) IconButton({
+                    if (pausable) App.queue.pauseGroup(g.id) else { App.queue.resumeGroup(g.id); DownloadService.start(context) }
+                }) { Icon(if (pausable) Icons.Default.Pause else Icons.Default.PlayArrow, if (pausable) "Pause this batch" else "Resume this batch") }
+                else Icon(statusIcon(g.status), null)
+            },
             trailingContent = { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") } },
         )
         DropdownMenu(menu, { menu = false }) {
+            if (g.status == ItemStatus.Running || (g.status == ItemStatus.Pending && !g.held))
+                DropdownMenuItem({ Text("Pause") }, { menu = false; App.queue.pauseGroup(g.id) }, leadingIcon = { Icon(Icons.Default.Pause, null) })
+            if (g.status == ItemStatus.Paused)
+                DropdownMenuItem({ Text("Resume") }, { menu = false; App.queue.resumeGroup(g.id); DownloadService.start(context) },
+                    leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
             DropdownMenuItem({ Text("Restart") }, { menu = false; App.queue.retry(g.id) })
             DropdownMenuItem({ Text("Remove") }, { menu = false; App.queue.removeGroup(g.id) })
         }
