@@ -46,6 +46,22 @@ fun MainScreen(nav: NavHostController, search: SearchViewModel, tab: MutableStat
     val groups by App.queue.groups.collectAsState()
     val pending = singles.count { it.status == ItemStatus.Pending || it.status == ItemStatus.Running } +
         groups.count { it.status == ItemStatus.Pending || it.status == ItemStatus.Running }
+    // Back: other tabs go to Browse first; on Browse a first Back only warns, a second one within 2 s closes the app.
+    // Declared before the screens, so their own Back handlers (search box, selection, …) still come first.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lastBack = androidx.compose.runtime.remember { longArrayOf(0L) }
+    androidx.activity.compose.BackHandler {
+        if (tab.value != "browse") {
+            tab.value = "browse"
+            return@BackHandler
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBack[0] < 2000) (context as? android.app.Activity)?.finish()
+        else {
+            lastBack[0] = now
+            android.widget.Toast.makeText(context, "Press back again to exit", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {

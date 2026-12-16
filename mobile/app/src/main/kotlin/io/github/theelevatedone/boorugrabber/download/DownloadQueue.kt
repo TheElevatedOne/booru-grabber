@@ -363,7 +363,8 @@ class DownloadQueue(private val profile: Profile) {
         }
         if (site.autoLogin) site.login()
         val query = SearchQuery.fromJson(g.query, profile).copy(download = true)
-        val images = Channel<Image>(capacity = 200)
+        // Each image with the post (gallery) it belongs to, if any
+        val images = Channel<Pair<Image, String?>>(capacity = 200)
         val seen = HashSet<String>()
         // Producer: pages (and galleries) until the wanted number of images
         val producer = launch {
@@ -385,10 +386,10 @@ class DownloadQueue(private val profile: Profile) {
                         if (img.isGallery) {
                             val gImages = loadGallery(img, site, g)
                             if (g.galleriesCountAsOne) found++ else found += gImages.size
-                            for (x in gImages) images.send(x)
+                            for (x in gImages) images.send(x to img.key)
                         } else {
                             found++
-                            images.send(img)
+                            images.send(img to null)
                         }
                         updateGroup(g.id) { it.copy(found = found) }
                     }
@@ -402,14 +403,32 @@ class DownloadQueue(private val profile: Profile) {
         val sem = Semaphore(simultaneous)
         var count = 0
         val workers = ArrayList<Job>()
-        for (img in images) {
+        // Posts listed with none of their files on the site (pawchive): after 3 failed files the rest of the post is
+        // skipped, instead of every file waiting for its timeout
+        val postFailures = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        val skippedPosts = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        for ((img, post) in images) {
             count++
             val c = count
+            if (post != null && post in skippedPosts) {
+                if (c > resumeFrom) updateGroup(g.id) { it.copy(counters = it.counters.add(SaveResult.NotFound), processed = it.processed + 1) }
+                continue
+            }
             sem.acquire()
+            if (post != null && post in skippedPosts) {
+                sem.release()
+                if (c > resumeFrom) updateGroup(g.id) { it.copy(counters = it.counters.add(SaveResult.NotFound), processed = it.processed + 1) }
+                continue
+            }
             workers.add(launch {
                 try {
                     val res = downloadOne(img, g.filename, g.path, c, "${site?.name ?: g.site} #${img.id.takeIf { it > 0 } ?: img.md5.take(8)}", img.url(io.github.theelevatedone.boorugrabber.core.SizeType.Thumbnail), g.getBlacklisted)
                     val r = res.firstOrNull()?.result ?: SaveResult.Error
+                    if (post != null && !(r.isSuccess || r.isAlreadyThere || r == SaveResult.Blacklisted)) {
+                        val fails = postFailures.merge(post, 1, Int::plus) ?: 1
+                        if (fails >= POST_FAILURES_BEFORE_SKIP && skippedPosts.add(post))
+                            AppLog.log("[${g.site}] $fails files of a post are missing, skipping the rest of it", AppLog.Level.Warning)
+                    }
                     if (c > resumeFrom) updateGroup(g.id) { it.copy(counters = it.counters.add(r), processed = it.processed + 1) }
                     else if (r == SaveResult.Saved) updateGroup(g.id) { it.copy(counters = it.counters.add(r)) }
                 } finally {
@@ -438,3 +457,6 @@ class DownloadQueue(private val profile: Profile) {
         return out
     }
 }
+
+/** Failed files of one post before its remaining files are skipped */
+private const val POST_FAILURES_BEFORE_SKIP = 3

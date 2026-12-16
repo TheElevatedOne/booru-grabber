@@ -486,17 +486,22 @@ private fun GroupRow(g: GroupItem) {
                 }) { Icon(if (pausable) Icons.Default.Pause else Icons.Default.PlayArrow, if (pausable) "Pause this batch" else "Resume this batch") }
                 else Icon(statusIcon(g.status), null)
             },
-            trailingContent = { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") } },
+            trailingContent = {
+                // The menu opens at its ⋮ button
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                    DropdownMenu(menu, { menu = false }) {
+                        if (g.status == ItemStatus.Running || (g.status == ItemStatus.Pending && !g.held))
+                            DropdownMenuItem({ Text("Pause") }, { menu = false; App.queue.pauseGroup(g.id) }, leadingIcon = { Icon(Icons.Default.Pause, null) })
+                        if (g.status == ItemStatus.Paused)
+                            DropdownMenuItem({ Text("Resume") }, { menu = false; App.queue.resumeGroup(g.id); DownloadService.start(context) },
+                                leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+                        DropdownMenuItem({ Text("Restart") }, { menu = false; App.queue.retry(g.id) })
+                        DropdownMenuItem({ Text("Remove") }, { menu = false; App.queue.removeGroup(g.id) })
+                    }
+                }
+            },
         )
-        DropdownMenu(menu, { menu = false }) {
-            if (g.status == ItemStatus.Running || (g.status == ItemStatus.Pending && !g.held))
-                DropdownMenuItem({ Text("Pause") }, { menu = false; App.queue.pauseGroup(g.id) }, leadingIcon = { Icon(Icons.Default.Pause, null) })
-            if (g.status == ItemStatus.Paused)
-                DropdownMenuItem({ Text("Resume") }, { menu = false; App.queue.resumeGroup(g.id); DownloadService.start(context) },
-                    leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
-            DropdownMenuItem({ Text("Restart") }, { menu = false; App.queue.retry(g.id) })
-            DropdownMenuItem({ Text("Remove") }, { menu = false; App.queue.removeGroup(g.id) })
-        }
     }
 }
 
@@ -549,7 +554,7 @@ fun MoreScreen(nav: NavHostController, modifier: Modifier) {
     Scaffold(modifier = modifier, contentWindowInsets = WindowInsets.statusBars, topBar = { TopAppBar(title = { Text("More") }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
             PrefItem("Sites", "Sources, sign-in, cookies and per-site options", Icons.Default.Language) { nav.navigate("sites") }
-            PrefItem("Blacklist and tag rules", "Blacklisted, ignored and removed tags", Icons.Default.Block) { nav.navigate("settings/tags") }
+            PrefItem("Blacklist and tag rules", "Hide images by tag, and choose which tags go into filenames", Icons.Default.Block) { nav.navigate("settings/tags") }
             PrefItem("Settings", "Appearance, search, saving, network, monitors", Icons.Default.Settings) { nav.navigate("settings/") }
             PrefItem("Log", "What the app did, errors from sites", Icons.Default.Subject) { nav.navigate("log") }
             PrefItem("About", null, Icons.Default.Info) { nav.navigate("about") }

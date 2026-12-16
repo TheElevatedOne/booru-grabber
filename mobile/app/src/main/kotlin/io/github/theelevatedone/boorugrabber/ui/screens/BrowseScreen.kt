@@ -53,6 +53,8 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material3.AlertDialog
@@ -120,6 +122,7 @@ import io.github.theelevatedone.boorugrabber.core.Tag
 import io.github.theelevatedone.boorugrabber.core.splitSkipEmpty
 import io.github.theelevatedone.boorugrabber.download.DownloadService
 import io.github.theelevatedone.boorugrabber.download.GroupItem
+import io.github.theelevatedone.boorugrabber.download.ItemStatus
 import io.github.theelevatedone.boorugrabber.enc
 import io.github.theelevatedone.boorugrabber.ui.components.Badge
 import io.github.theelevatedone.boorugrabber.ui.components.EmptyState
@@ -211,7 +214,7 @@ fun BrowseScreen(nav: NavHostController, vm: SearchViewModel, modifier: Modifier
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            ResultsGrid(nav, vm, tab) { loginSite = it }
+            ResultsGrid(nav, vm, tab, onDownload = { site, pageOnly -> sheet = (if (pageOnly) "batchpage:" else "batch:") + site }) { loginSite = it }
         }
     }
 
@@ -223,13 +226,18 @@ fun BrowseScreen(nav: NavHostController, vm: SearchViewModel, modifier: Modifier
         }) { loginSite = null; vm.load(tab) }
     }
     when (sheet) {
-        "sites" -> SitesSheet(tab.sites, { sheet = "" }, onManage = { sheet = ""; nav.navigate("sites") }, onLogin = { loginSite = it }) {
+        "sites" -> SitesSheet(tab.sites, { sheet = "" }, onManage = { sheet = ""; nav.navigate("sites") }, onLogin = { loginSite = it },
+            onOpen = { sheet = ""; nav.navigate("site/${enc(it.url)}") }) {
             vm.search(tab, tab.query, it)
             it.mapNotNull { u -> App.profile.site(u) }.firstOrNull { s -> s.needsLoginSetup() }?.let { s -> loginSite = s }
         }
         "tags" -> TagsSheet(tab.tags, tab.wiki, { sheet = "" }, vm, tab)
         "filter" -> PostFilterDialog(tab.postFilter, { sheet = "" }) { tab.postFilter = it; vm.load(tab); vm.saveTabs(); sheet = "" }
-        "batch" -> BatchDialog(tab, { sheet = "" })
+        else -> if (sheet.startsWith("batch")) {
+            // "batch" / "batchpage", optionally ":<site>" for one site of the search
+            val only = sheet.substringAfter(':', "").ifEmpty { null }
+            BatchDialog(tab, { sheet = "" }, onlySite = only, pageOnly = sheet.startsWith("batchpage"))
+        }
     }
 }
 
@@ -240,6 +248,7 @@ private fun BrowseMenu(open: Boolean, onDismiss: () -> Unit, vm: SearchViewModel
         DropdownMenuItem({ Text("New tab") }, { onDismiss(); vm.newTab("") }, leadingIcon = { Icon(Icons.Default.Add, null) })
         DropdownMenuItem({ Text("Refresh") }, { onDismiss(); vm.load(tab) })
         DropdownMenuItem({ Text("Post-filters") }, { onDismiss(); openSheet("filter") }, leadingIcon = { Icon(Icons.Default.FilterList, null) })
+        DropdownMenuItem({ Text("Download this page…") }, { onDismiss(); openSheet("batchpage") }, leadingIcon = { Icon(Icons.Default.Download, null) })
         DropdownMenuItem({ Text("Download all…") }, { onDismiss(); openSheet("batch") }, leadingIcon = { Icon(Icons.Default.Download, null) })
         if (tab.query.isNotBlank()) {
             val fav = App.profile.favorite(tab.query) != null
@@ -273,7 +282,10 @@ private fun BrowseMenu(open: Boolean, onDismiss: () -> Unit, vm: SearchViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ResultsGrid(nav: NavHostController, vm: SearchViewModel, tab: SearchTab, onLogin: (io.github.theelevatedone.boorugrabber.core.Site) -> Unit) {
+private fun ResultsGrid(
+    nav: NavHostController, vm: SearchViewModel, tab: SearchTab, onDownload: (String, Boolean) -> Unit,
+    onLogin: (io.github.theelevatedone.boorugrabber.core.Site) -> Unit,
+) {
     val state = rememberLazyStaggeredGridState()
     val settingsV by App.profile.settings.version.collectAsState()
     val thumbSize = remember(settingsV) { App.profile.settings.getInt("Interface/thumbnailSize", 120).toInt().coerceIn(60, 400) }
@@ -295,7 +307,7 @@ private fun ResultsGrid(nav: NavHostController, vm: SearchViewModel, tab: Search
             modifier = Modifier.fillMaxSize(),
         ) {
             for (sec in tab.sections) {
-                item(key = "h:" + sec.site.url, span = StaggeredGridItemSpan.FullLine) { SectionHeader(tab, sec, vm, onLogin) }
+                item(key = "h:" + sec.site.url, span = StaggeredGridItemSpan.FullLine) { SectionHeader(tab, sec, vm, onDownload, onLogin) }
                 if (!sec.expanded) continue
                 items(sec.items, key = { sec.site.url + "|" + it.image.key }) { item ->
                     val img = item.image
@@ -323,8 +335,12 @@ private fun ResultsGrid(nav: NavHostController, vm: SearchViewModel, tab: Search
 }
 
 @Composable
-private fun SectionHeader(tab: SearchTab, sec: SiteSection, vm: SearchViewModel, onLogin: (io.github.theelevatedone.boorugrabber.core.Site) -> Unit) {
+private fun SectionHeader(
+    tab: SearchTab, sec: SiteSection, vm: SearchViewModel, onDownload: (String, Boolean) -> Unit,
+    onLogin: (io.github.theelevatedone.boorugrabber.core.Site) -> Unit,
+) {
     val single = tab.sections.size == 1
+    var downloadMenu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = !single) { sec.expanded = !sec.expanded }
@@ -345,6 +361,14 @@ private fun SectionHeader(tab: SearchTab, sec: SiteSection, vm: SearchViewModel,
                     }
                 }
                 Text(info.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Download from this site only: its current page, or all of it
+            if (!sec.loading && sec.items.isNotEmpty() && tab.gallery == null) Box {
+                IconButton({ downloadMenu = true }, Modifier.size(36.dp)) { Icon(Icons.Default.Download, "Download from ${sec.site.name}") }
+                DropdownMenu(downloadMenu, { downloadMenu = false }) {
+                    DropdownMenuItem({ Text("This page from ${sec.site.name}") }, { downloadMenu = false; onDownload(sec.site.url, true) })
+                    DropdownMenuItem({ Text("All from ${sec.site.name}") }, { downloadMenu = false; onDownload(sec.site.url, false) })
+                }
             }
             if (sec.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             else if (!single) Icon(if (sec.expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (sec.expanded) "Hide" else "Show")
@@ -523,7 +547,8 @@ private fun SearchOverlay(tab: SearchTab, nav: NavHostController, onDismiss: () 
                 }
             }
         }
-        if (pickSites) SitesSheet(sites, { pickSites = false }, onManage = { pickSites = false; onDismiss(); nav.navigate("sites") }, onLogin = { loginSite = it }, applyLabel = "Done") {
+        if (pickSites) SitesSheet(sites, { pickSites = false }, onManage = { pickSites = false; onDismiss(); nav.navigate("sites") }, onLogin = { loginSite = it }, applyLabel = "Done",
+            onOpen = { pickSites = false; onDismiss(); nav.navigate("site/${enc(it.url)}") }) {
             sites = it
             // A site that only works with an account asks for it right away
             it.mapNotNull { u -> App.profile.site(u) }.firstOrNull { s -> s.needsLoginSetup() }?.let { s -> loginSite = s }
@@ -551,10 +576,11 @@ fun formatCount(n: Int): String = when {
 @Composable
 fun SitesSheet(
     selected: List<String>, onDismiss: () -> Unit, onManage: () -> Unit, onLogin: ((io.github.theelevatedone.boorugrabber.core.Site) -> Unit)? = null,
-    applyLabel: String = "Search", onApply: (List<String>) -> Unit,
+    applyLabel: String = "Search", onOpen: ((io.github.theelevatedone.boorugrabber.core.Site) -> Unit)? = null, onApply: (List<String>) -> Unit,
 ) {
     val sites by App.profile.sites.collectAsState()
     var sel by remember { mutableStateOf(selected.toSet()) }
+    var favorites by remember { mutableStateOf(App.profile.favoriteSites()) }
     var filter by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = { if (sel.isNotEmpty() && sel != selected.toSet()) onApply(sel.toList()); onDismiss() }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -565,7 +591,7 @@ fun SitesSheet(
         OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Filter") }, singleLine = true)
         LazyColumn(Modifier.fillMaxWidth()) {
             val list = sites.values.filter { filter.isEmpty() || it.url.contains(filter, true) || it.name.contains(filter, true) || it.type.contains(filter, true) }
-                .sortedWith(compareByDescending<io.github.theelevatedone.boorugrabber.core.Site> { it.url in selected }.thenBy { it.name.lowercase() })
+                .sortedWith(compareByDescending<io.github.theelevatedone.boorugrabber.core.Site> { it.url in favorites }.thenByDescending { it.url in selected }.thenBy { it.name.lowercase() })
             items(list, key = { it.url }) { s ->
                 ListItem(
                     headlineContent = { Text(s.name) },
@@ -583,10 +609,17 @@ fun SitesSheet(
                                     )
                                 }
                             }
+                            FavoriteSiteButton(s.url in favorites) { App.profile.toggleFavoriteSite(s.url); favorites = App.profile.favoriteSites() }
                             Checkbox(s.url in sel, { c -> sel = if (c) sel + s.url else sel - s.url })
                         }
                     },
-                    modifier = Modifier.clickable { sel = if (s.url in sel) sel - s.url else sel + s.url },
+                    // The checkbox picks the site; the rest of the row opens its settings (back returns here)
+                    modifier = Modifier.clickable {
+                        if (onOpen != null) {
+                            if (sel.isNotEmpty() && sel != selected.toSet()) onApply(sel.toList())
+                            onOpen(s)
+                        } else sel = if (s.url in sel) sel - s.url else sel + s.url
+                    },
                 )
             }
         }
@@ -682,22 +715,36 @@ private fun PostFilterDialog(initial: String, onDismiss: () -> Unit, onApply: (S
 }
 
 @Composable
-private fun BatchDialog(tab: SearchTab, onDismiss: () -> Unit) {
+private fun BatchDialog(tab: SearchTab, onDismiss: () -> Unit, onlySite: String? = null, pageOnly: Boolean = false) {
     val context = LocalContext.current
     val settings = App.profile.settings
-    var count by remember { mutableStateOf(maxOf(tab.total, tab.results.size).takeIf { it > 0 }?.toString() ?: "100") }
-    var perPage by remember { mutableStateOf(settings.getInt("limit", 20).toString()) }
-    var startPage by remember { mutableStateOf("1") }
+    val sites = when {
+        tab.gallery != null -> listOfNotNull(tab.gallery.site?.url)
+        onlySite != null -> listOf(onlySite)
+        else -> tab.sites
+    }
+    val section = onlySite?.let { s -> tab.sections.firstOrNull { it.site.url == s } }
+    val perPageDefault = settings.getInt("limit", 20).toString()
+    // This page: as many images as a page holds, starting at the page shown
+    val countDefault = when {
+        pageOnly -> perPageDefault
+        section != null -> section.total.takeIf { it > 0 }?.toString() ?: "100"
+        else -> maxOf(tab.total, tab.results.size).takeIf { it > 0 }?.toString() ?: "100"
+    }
+    var count by remember { mutableStateOf(countDefault) }
+    var perPage by remember { mutableStateOf(perPageDefault) }
+    var startPage by remember { mutableStateOf(if (pageOnly) tab.page.toString() else "1") }
+    var startNow by remember { mutableStateOf(false) }
     var filename by remember { mutableStateOf(App.queue.defaultFilename()) }
     var folder by remember { mutableStateOf(App.queue.searchFolder(splitSkipEmpty(tab.query))) }
     var getBlacklisted by remember { mutableStateOf(settings.getBool("downloadblacklist", false)) }
     val valid = io.github.theelevatedone.boorugrabber.core.Filename(filename).isValid(settings)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Download all") },
+        title = { Text(if (pageOnly) "Download this page" else "Download all") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tab.title + " on " + tab.sites.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                Text(tab.title + " on " + sites.joinToString(", ") { App.profile.site(it)?.name ?: it }, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(count, { count = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Images") }, singleLine = true)
                     OutlinedTextField(perPage, { perPage = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Per page") }, singleLine = true)
@@ -710,25 +757,33 @@ private fun BatchDialog(tab: SearchTab, onDismiss: () -> Unit) {
                     Checkbox(getBlacklisted, { getBlacklisted = it })
                     Text("Download blacklisted images too")
                 }
+                // Off: only added to the Downloads list, started there (like the desktop's "Get" buttons)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { startNow = !startNow }) {
+                    Checkbox(startNow, { startNow = it })
+                    Text("Start downloads")
+                }
             }
         },
         confirmButton = {
             TextButton({
                 val total = count.toIntOrNull() ?: 100
-                for (s in (if (tab.gallery != null) listOfNotNull(tab.gallery.site?.url) else tab.sites)) {
+                for (s in sites) {
                     val query = if (tab.gallery != null) SearchQuery(gallery = tab.gallery) else SearchQuery(splitSkipEmpty(tab.query))
                     // Each site gets its own count: what was asked for, but no more than that site found
                     val found = tab.sections.firstOrNull { it.site.url == s }?.total ?: -1
-                    val siteTotal = if (tab.gallery == null && found >= 0) minOf(total, found) else total
+                    val siteTotal = if (tab.gallery == null && found >= 0 && !pageOnly) minOf(total, found) else total
                     if (siteTotal <= 0) continue
                     App.queue.addGroup(GroupItem(
                         site = s, query = query.toJson(), title = tab.title, page = startPage.toIntOrNull() ?: 1,
                         perPage = perPage.toIntOrNull() ?: 20, total = siteTotal, postFiltering = splitSkipEmpty(tab.postFilter), getBlacklisted = getBlacklisted,
                         filename = filename, path = folder.trim('/'),
+                        status = if (startNow) ItemStatus.Pending else ItemStatus.Paused,
                     ))
                 }
-                DownloadService.start(context)
-                toast(context, "Added to the downloads")
+                if (startNow) {
+                    DownloadService.start(context)
+                    toast(context, "Downloading")
+                } else toast(context, "Added to the downloads; start them in Downloads")
                 onDismiss()
             }, enabled = valid.first) { Text("Download") }
         },
@@ -736,3 +791,13 @@ private fun BatchDialog(tab: SearchTab, onDismiss: () -> Unit) {
     )
 }
 
+/** Star that pins a site at the top of the site lists */
+@Composable
+fun FavoriteSiteButton(favorite: Boolean, onToggle: () -> Unit) {
+    IconButton(onToggle) {
+        Icon(
+            if (favorite) Icons.Default.Star else Icons.Default.StarBorder, if (favorite) "Remove from favorite sites" else "Add to favorite sites",
+            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

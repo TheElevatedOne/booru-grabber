@@ -93,7 +93,7 @@ fun SettingsScreen(nav: NavHostController, section: String) {
                     PrefItem("Filenames", "Tag token rules, conditional filenames, custom tokens", Icons.Outlined.Folder) { nav.navigate("settings/filenames") }
                     PrefItem("Network", "User-Agent, timeouts, browser checks", Icons.Outlined.Public) { nav.navigate("settings/network") }
                     PrefItem("Monitors", "Background checks", Icons.Outlined.NewReleases) { nav.navigate("settings/monitors") }
-                    PrefItem("Blacklist and tag rules", "Blacklisted, ignored and removed tags", Icons.Outlined.Block) { nav.navigate("settings/tags") }
+                    PrefItem("Blacklist and tag rules", "Hide images by tag, and choose which tags go into filenames", Icons.Outlined.Block) { nav.navigate("settings/tags") }
                     PrefItem("Data", "MD5 list, history, caches", Icons.Outlined.Storage) { nav.navigate("settings/data") }
                 }
             }
@@ -214,7 +214,7 @@ private fun DownloadSpeedSettings() {
 
 /** Every filename token, so nobody has to guess them */
 @Composable
-private fun TokenHelp() {
+internal fun TokenHelp() {
     var open by remember { mutableStateOf(false) }
     PrefItem("Filename tokens", "What %…% you can use in filenames and folders") { open = true }
     if (open) androidx.compose.material3.AlertDialog(
@@ -324,10 +324,20 @@ private fun MonitorSettings() {
 @Composable
 private fun TagSettings() {
     val profile = App.profile
-    TextPref("Blacklist", "blacklistedtags", "", summary = profile.blacklist.collectAsState().value.lines().size.let { "$it rules (one per line, all tags of a line must match)" },
-        multiline = true, onChange = { profile.setBlacklist(it) })
-    TextPref("Ignored tags", "ignoredtags", "", summary = "Counted as general tags in filenames", multiline = true, onChange = { profile.setIgnored(it.split(' ', '\n').filter(String::isNotBlank)) })
-    TextPref("Removed tags", "removed_tags", "", summary = "Left out of filenames (* wildcards)", multiline = true, onChange = { profile.reloadRemovedTags() })
+    TextPref("Blacklist", "blacklistedtags", "",
+        summary = profile.blacklist.collectAsState().value.lines().size.let {
+            "$it tags. Images with any of them are hidden. Write one tag per line; several tags on one line hide only " +
+                "images that have all of them"
+        },
+        multiline = true, hint = "One tag per line, e.g. comic", onChange = { profile.setBlacklist(it) })
+    SwitchPref("Leave blacklisted tags out of searches", "Search/blacklistInSearch", true,
+        "Adds -tag to searches on sites that support it, as many as the site's tag limit allows. Not used on sites without tags (Kemono, coomer, pawchive, cum.st)")
+    TextPref("Ignored tags", "ignoredtags", "",
+        summary = "Tags that filenames treat as ordinary tags, not as an artist, character or series. Separate them with spaces or lines",
+        multiline = true, onChange = { profile.setIgnored(it.split(' ', '\n').filter(String::isNotBlank)) })
+    TextPref("Removed tags", "removed_tags", "",
+        summary = "Tags never written into filenames or tag files. * matches anything, e.g. *_request",
+        multiline = true, onChange = { profile.reloadRemovedTags() })
 }
 
 @Composable
@@ -394,7 +404,8 @@ fun AboutScreen(nav: NavHostController) {
             PrefItem("Booru Grabber for Android", "Version ${BuildConfig.VERSION_NAME}")
             PrefItem("Sources", "${App.profile.sources.size} engines, ${App.profile.sites.value.size} sites. Site scripts from the desktop Booru Grabber run in QuickJS.")
             PrefItem("Desktop version", "github.com/TheElevatedOne/booru-grabber") { openExternal(context, "https://github.com/TheElevatedOne/booru-grabber") }
-            PrefItem("Filename tokens", "%md5% %id% %ext% %artist% %copyright% %character% %general% %all% %rating% %score% %date:format=yyyy-MM-dd% %website% %search% %num% … conditionals: <\"tag\"?a:b>, <%artist%?…>, javascript:")
+            // The full list in a pop-up that scrolls (the same as in Settings → Saving)
+            TokenHelp()
             PrefItem("Licenses", "Booru Grabber: Apache-2.0. QuickJS-ng: MIT. Jsoup: MIT. OkHttp, Coil, AndroidX, Media3: Apache-2.0.")
         }
     }

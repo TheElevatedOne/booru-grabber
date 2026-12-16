@@ -43,6 +43,12 @@ private interface Login {
 }
 
 class Site(val url: String, val source: Source, val profile: Profile) {
+    /** Kemono-style archives search post text, not tags */
+    val tagless: Boolean get() = source.diskName in TAGLESS_SOURCES
+
+    /** How many tags a search may have in all (0: don't add blacklist exclusions); the lowest anonymous limits */
+    val searchTagLimit: Int get() = settings.getInt("search/tagLimit", (SEARCH_TAG_LIMITS[source.diskName] ?: 0).toLong()).toInt()
+
     enum class LoginStatus { Unknown, Pending, LoggedOut, LoggedIn }
 
     private val disk = url.replace(":", "_")
@@ -787,3 +793,11 @@ object OAuthBrowser {
         }
     }
 }
+
+private val TAGLESS_SOURCES = setOf("Kemono", "Cum.st")
+
+/** Engines whose searches take "-tag" exclusions, with their tag limit for guests */
+private val SEARCH_TAG_LIMITS = mapOf(
+    "Danbooru (2.0)" to 2, "Danbooru" to 2, "Moebooru" to 6, "Gelbooru (0.2)" to 20, "Rule34.us Gelbooru" to 20,
+    "E621" to 40, "Sankaku" to 4, "Shimmie" to 3, "Szurubooru" to 20,
+)

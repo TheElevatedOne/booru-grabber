@@ -24,3 +24,13 @@ scripts unchanged. It shares its version number and release with the desktop pro
 - The "Now downloading" panel has one row per simultaneous download (it folds past 4; tap its header to show all),
   and finished files leave it right away even in a download folder with hundreds of files.
 - Material 3 with dynamic colour and a themed icon.
+- Back goes to Browse from the other tabs; on Browse a second Back within 2 s closes the app.
+- Favorite sites: a star in both site lists pins a site at the top.
+- In the search's site picker, the checkbox picks a site and the rest of the row opens its settings (Back returns to
+  the search); More → Sites has the sign-in button too.
+- Each site's section in the results has a download button for that site's current page or all of it, and the menu
+  has "Download this page…". Downloads are only added to the list unless "Start downloads" is checked.
+- Blacklisted tags (one per line) are left out by the sites themselves with `-tag`, as many as each site's tag limit
+  allows. Kemono, coomer, pawchive and cum.st search words: underscores become spaces there (per-site switch).
+- A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.
+- About shows the filename tokens in a pop-up that scrolls.

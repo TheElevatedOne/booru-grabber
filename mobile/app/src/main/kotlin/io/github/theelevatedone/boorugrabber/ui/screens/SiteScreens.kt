@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cookie
@@ -89,7 +91,16 @@ fun SitesScreen(nav: NavHostController) {
     val sites by App.profile.sites.collectAsState()
     settingsVersion()
     val selected = App.profile.selectedSites()
+    var favorites by remember { mutableStateOf(App.profile.favoriteSites()) }
+    val toggleFavorite = { url: String -> App.profile.toggleFavoriteSite(url); favorites = App.profile.favoriteSites() }
     var filter by remember { mutableStateOf("") }
+    var loginSite by remember { mutableStateOf<Site?>(null) }
+    loginSite?.let { s ->
+        LoginDialog(s, onDismiss = { loginSite = null }, onBrowser = {
+            loginSite = null
+            nav.navigate("browser?url=${enc(s.loginPageUrl())}&site=${enc(s.url)}&oauth=0")
+        }) { loginSite = null }
+    }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Sites") },
@@ -100,30 +111,50 @@ fun SitesScreen(nav: NavHostController) {
         Column(Modifier.fillMaxSize().padding(pad)) {
             OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Filter") }, singleLine = true)
             LazyColumn(Modifier.fillMaxSize()) {
-                val groups = sites.values.filter { filter.isEmpty() || it.url.contains(filter, true) || it.name.contains(filter, true) || it.type.contains(filter, true) }
-                    .groupBy { it.source }.toSortedMap(compareBy { it.name.lowercase() })
+                val shown = sites.values.filter { filter.isEmpty() || it.url.contains(filter, true) || it.name.contains(filter, true) || it.type.contains(filter, true) }
+                // Starred sites first, then every source with its sites
+                val favs = shown.filter { it.url in favorites }.sortedBy { it.name.lowercase() }
+                if (favs.isNotEmpty()) {
+                    item(key = "h-favorites") { PrefHeader("Favorites") }
+                    items(favs, key = { "fav:" + it.url }) { s -> SiteListRow(s, s.url in selected, true, nav, toggleFavorite) { loginSite = it } }
+                }
+                val groups = shown.groupBy { it.source }.toSortedMap(compareBy { it.name.lowercase() })
                 for ((source, list) in groups) {
                     item(key = "h" + source.diskName) { PrefHeader(source.name) }
-                    items(list.sortedBy { it.name.lowercase() }, key = { it.url }) { s ->
-                        val status by s.loginStatus.collectAsState()
-                        ListItem(
-                            headlineContent = { Text(s.name) },
-                            supportingContent = { Text(s.url + if (status == Site.LoginStatus.LoggedIn) " · signed in" else "") },
-                            leadingContent = { SourceIcon(s, Modifier.size(32.dp)) },
-                            trailingContent = {
-                                Checkbox(s.url in selected, { c ->
-                                    val now = App.profile.selectedSites().toMutableList()
-                                    if (c) now.add(s.url) else now.remove(s.url)
-                                    App.profile.settings.setList("sites", now.distinct())
-                                })
-                            },
-                            modifier = Modifier.clickable { nav.navigate("site/${enc(s.url)}") },
-                        )
-                    }
+                    items(list.sortedBy { it.name.lowercase() }, key = { it.url }) { s -> SiteListRow(s, s.url in selected, s.url in favorites, nav, toggleFavorite) { loginSite = it } }
                 }
             }
         }
     }
+}
+
+/** A site in More → Sites: sign-in, star and pick on the right, the rest of the row opens its settings */
+@Composable
+private fun SiteListRow(s: Site, picked: Boolean, favorite: Boolean, nav: NavHostController, onFavorite: (String) -> Unit, onLogin: (Site) -> Unit) {
+    val status by s.loginStatus.collectAsState()
+    val signedIn = status == Site.LoginStatus.LoggedIn
+    ListItem(
+        headlineContent = { Text(s.name) },
+        supportingContent = { Text(s.url + (if (signedIn) " · signed in" else "") + if (s.requiresLogin() && !signedIn) " · needs an account" else "") },
+        leadingContent = { SourceIcon(s, Modifier.size(32.dp)) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (s.supportsLogin() || s.requiresLogin()) IconButton({ onLogin(s) }) {
+                    Icon(
+                        if (signedIn) Icons.Default.CheckCircle else Icons.Default.Lock, "Sign in",
+                        tint = if (s.requiresLogin() && !signedIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                FavoriteSiteButton(favorite) { onFavorite(s.url) }
+                Checkbox(picked, { c ->
+                    val now = App.profile.selectedSites().toMutableList()
+                    if (c) now.add(s.url) else now.remove(s.url)
+                    App.profile.settings.setList("sites", now.distinct())
+                })
+            }
+        },
+        modifier = Modifier.clickable { nav.navigate("site/${enc(s.url)}") },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -204,6 +235,9 @@ fun SiteSettingsScreen(nav: NavHostController, url: String) {
             PrefHeader("General")
             TextPref("Name", "name", site.url, settings = s, onChange = { reload() })
             SwitchPref("Use HTTPS", "ssl", false, settings = s, onChange = { reload() })
+            if (site.tagless) SwitchPref("Search words, not tags", "search/underscoresToSpaces", true,
+                "Underscores in the search become spaces here (loona_helluva_boss → loona helluva boss), since this site searches post text, not tags",
+                settings = s)
 
             PrefHeader("Sign in")
             val auths = site.source.auths

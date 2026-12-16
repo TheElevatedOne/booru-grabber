@@ -76,6 +76,19 @@ class Page(
             for (mod in modifiers) {
                 if (tags.remove(mod)) AppLog.log("[${site.url}] Unsupported modifier removed from search: $mod", AppLog.Level.Warning)
             }
+            val isLink = tags.size == 1 && isUrl(tags[0])
+            if (!isLink && site.tagless && site.settings.getBool("search/underscoresToSpaces", true)) {
+                // Sites without tags search their text: "loona_helluva_boss" only matches as "loona helluva boss"
+                tags = tags.map { it.replace('_', ' ').trim() }.filter { it.isNotEmpty() }.toMutableList()
+            } else if (!isLink && !query.download && profile.settings.getBool("Search/blacklistInSearch", true)) {
+                // Blacklisted tags (one per line) are left out by the site itself, as many as its tag limit allows;
+                // the rest are still hidden from the results here
+                val room = (site.searchTagLimit - tags.size).coerceAtLeast(0)
+                val exclude = profile.blacklist.value.lines()
+                    .filter { l -> ' ' !in l && '*' !in l && !l.startsWith("-") && l.isNotBlank() && "-$l" !in tags }
+                    .take(room)
+                tags.addAll(exclude.map { "-$it" })
+            }
             this.query = query.copy(tags = tags)
         }
         val pf = PostFilter(postFilters, profile.settings)

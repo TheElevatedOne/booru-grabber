@@ -201,6 +201,14 @@ class Profile(val context: Context) {
     }
 
     /** The sites the user picked for new searches */
+    /** Sites starred by the user: always at the top of the site lists */
+    fun favoriteSites(): Set<String> = settings.getList("Sites/favorites", emptyList()).toSet()
+
+    fun toggleFavoriteSite(url: String) {
+        val now = favoriteSites()
+        settings.setList("Sites/favorites", (if (url in now) now - url else now + url).toList())
+    }
+
     fun selectedSites(): List<String> = settings.getList("sites", listOf("safebooru.org")).filter { _sites.value.containsKey(it) }
         .ifEmpty { _sites.value.keys.take(1) }
 
