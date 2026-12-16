@@ -33,7 +33,8 @@ public:
     std::string destinationFolder(const StringList* search = nullptr) const;
     std::string destinationFilename() const;
     void addImageToDownloads(const ImagePtr& img);
-    void addSearchToDownloads(SearchTab* tab, bool allPages);
+    // onlySite: one site of the search instead of all of them
+    void addSearchToDownloads(SearchTab* tab, bool allPages, const std::string& onlySite = {});
     void showDownloads();
     void showFavorites();
     bool showPage(const std::string& name);  // "favorites", "downloads", "monitors" or "log"

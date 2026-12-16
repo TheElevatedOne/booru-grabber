@@ -9,11 +9,52 @@
 
 namespace bg::gui {
 
-enum { S_CHECK, S_NAME, S_URL, S_IS_SITE, S_ICON, S_COLS };
+enum { S_CHECK, S_NAME, S_URL, S_IS_SITE, S_ICON, S_STAR, S_COLS };
+
+// Sites the user starred: listed again in a group at the top of the site lists
+static StringList favoriteSites() { return app().profile->settings().getList("Sites/favorites"); }
+
+static void toggleFavoriteSite(const std::string& url) {
+    StringList fav = favoriteSites();
+    if(contains(fav, url))
+        removeAll(fav, url);
+    else
+        fav.push_back(url);
+    app().profile->settings().setList("Sites/favorites", fav);
+}
 
 static void fillSites(GtkTreeStore* store, const StringList& checked, const std::string& filter) {
     gtk_tree_store_clear(store);
     Profile* p = app().profile;
+    StringList favorites = favoriteSites();
+    auto matches = [&](const std::string& url, const std::string& name) {
+        return filter.empty() || contains(toLower(url), filter) || contains(toLower(name), filter);
+    };
+    auto addSite = [&](GtkTreeIter* parent, const std::shared_ptr<Site>& s, GdkPixbuf* sourceIcon) {
+        GtkTreeIter it;
+        gtk_tree_store_append(store, &it, parent);
+        std::string label = s->name() == s->url() ? s->url() : s->name() + " (" + s->url() + ")";
+        GdkPixbuf* own = !sourceIcon || s->iconPath() != s->source()->iconPath() ? gdk_pixbuf_new_from_file_at_size(s->iconPath().c_str(), 16, 16, nullptr) : nullptr;
+        gtk_tree_store_set(store, &it, S_CHECK, contains(checked, s->url()), S_NAME, label.c_str(), S_URL, s->url().c_str(), S_IS_SITE, TRUE,
+                           S_ICON, own ? own : sourceIcon, S_STAR, contains(favorites, s->url()) ? "starred-symbolic" : "", -1);
+        if(own) g_object_unref(own);
+    };
+    // Favorites first
+    std::vector<std::shared_ptr<Site>> favs;
+    for(auto& url : favorites)
+        if(auto s = p->site(url))
+            if(matches(url, s->source()->name())) favs.push_back(s);
+    if(!favs.empty()) {
+        GtkTreeIter parent;
+        gtk_tree_store_append(store, &parent, nullptr);
+        gtk_tree_store_set(store, &parent, S_CHECK, FALSE, S_NAME, "Favorites", S_URL, "", S_IS_SITE, FALSE, S_ICON, nullptr, S_STAR, "starred-symbolic", -1);
+        bool all = true;
+        for(auto& s : favs) {
+            addSite(&parent, s, nullptr);
+            all = all && contains(checked, s->url());
+        }
+        gtk_tree_store_set(store, &parent, S_CHECK, all, -1);
+    }
     for(auto& [name, src] : p->sources()) {
         std::vector<std::shared_ptr<Site>> sites;
         for(auto& [url, site] : p->sites())
@@ -23,17 +64,11 @@ static void fillSites(GtkTreeStore* store, const StringList& checked, const std:
         GdkPixbuf* icon = gdk_pixbuf_new_from_file_at_size(src->iconPath().c_str(), 16, 16, nullptr);
         GtkTreeIter parent;
         gtk_tree_store_append(store, &parent, nullptr);
-        gtk_tree_store_set(store, &parent, S_CHECK, FALSE, S_NAME, name.c_str(), S_URL, "", S_IS_SITE, FALSE, S_ICON, icon, -1);
+        gtk_tree_store_set(store, &parent, S_CHECK, FALSE, S_NAME, name.c_str(), S_URL, "", S_IS_SITE, FALSE, S_ICON, icon, S_STAR, "", -1);
         bool all = true;
         for(auto& s : sites) {
-            GtkTreeIter it;
-            bool on = contains(checked, s->url());
-            all = all && on;
-            gtk_tree_store_append(store, &it, &parent);
-            std::string label = s->name() == s->url() ? s->url() : s->name() + " (" + s->url() + ")";
-            GdkPixbuf* own = s->iconPath() != src->iconPath() ? gdk_pixbuf_new_from_file_at_size(s->iconPath().c_str(), 16, 16, nullptr) : nullptr;
-            gtk_tree_store_set(store, &it, S_CHECK, on, S_NAME, label.c_str(), S_URL, s->url().c_str(), S_IS_SITE, TRUE, S_ICON, own ? own : icon, -1);
-            if(own) g_object_unref(own);
+            all = all && contains(checked, s->url());
+            addSite(&parent, s, icon);
         }
         gtk_tree_store_set(store, &parent, S_CHECK, all, -1);
         if(icon) g_object_unref(icon);
@@ -73,7 +108,7 @@ static std::string selectedUrl(GtkWidget* view) {
 bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
     GtkWidget* d = dialog(parent, "Sites", 520, 600);
     auto checked = std::make_shared<StringList>(sites);
-    GtkTreeStore* store = gtk_tree_store_new(S_COLS, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN, GDK_TYPE_PIXBUF);
+    GtkTreeStore* store = gtk_tree_store_new(S_COLS, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN, GDK_TYPE_PIXBUF, G_TYPE_STRING);
     GtkWidget* filter = gtk_search_entry_new();
     g_object_set(filter, "placeholder-text", "Filter sites", nullptr);
     GtkWidget* view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
@@ -88,6 +123,7 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
     gtk_tree_view_column_add_attribute(nameCol, iconR, "pixbuf", S_ICON);
     gtk_tree_view_column_add_attribute(nameCol, textR, "text", S_NAME);
     gtk_tree_view_append_column(GTK_TREE_VIEW(view), nameCol);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(view), gtk_tree_view_column_new_with_attributes("", gtk_cell_renderer_pixbuf_new(), "icon-name", S_STAR, nullptr));
     on<void, GtkCellRendererToggle*, gchar*>(toggle, "toggled", [store, checked](GtkCellRendererToggle*, gchar* pathStr) {
         GtkTreeModel* m = GTK_TREE_MODEL(store);
         GtkTreeIter it;
@@ -107,6 +143,20 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
         };
         if(isSite) {
             apply(&it);
+            // The same site in Favorites and in its source's group
+            gchar* url = nullptr;
+            gtk_tree_model_get(m, &it, S_URL, &url, -1);
+            std::string u = url ? url : "";
+            g_free(url);
+            std::pair<std::string, gboolean> same(u, on);
+            gtk_tree_model_foreach(m, [](GtkTreeModel* model, GtkTreePath*, GtkTreeIter* row, gpointer data) -> gboolean {
+                auto* p = static_cast<std::pair<std::string, gboolean>*>(data);
+                gchar* other = nullptr;
+                gtk_tree_model_get(model, row, S_URL, &other, -1);
+                if(other && p->first == other) gtk_tree_store_set(GTK_TREE_STORE(model), row, S_CHECK, p->second, -1);
+                g_free(other);
+                return FALSE;
+            }, &same);
         } else {
             GtkTreeIter child;
             if(gtk_tree_model_iter_children(m, &child, &it)) do {
@@ -134,6 +184,14 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
         std::string url = selectedUrl(view);
         if(auto s = app().profile->site(url)) siteSettingsDialog(GTK_WINDOW(d), s.get());
     });
+    GtkWidget* star = button("_Favorite", "starred-symbolic");
+    gtk_widget_set_tooltip_text(star, "Star or unstar the selected site: starred sites are listed first");
+    onClicked(star, [view, refill] {
+        std::string url = selectedUrl(view);
+        if(url.empty()) return;
+        toggleFavoriteSite(url);
+        refill();
+    });
     GtkWidget* remove = button("_Remove site", "list-remove-symbolic");
     onClicked(remove, [d, view, checked, refill] {
         std::string url = selectedUrl(view);
@@ -147,7 +205,7 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
         checked->clear();
         refill();
     });
-    for(GtkWidget* w : {add, settings, remove}) gtk_box_pack_start(GTK_BOX(buttons), w, FALSE, FALSE, 0);
+    for(GtkWidget* w : {add, settings, star, remove}) gtk_box_pack_start(GTK_BOX(buttons), w, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(buttons), none, FALSE, FALSE, 0);
     for(GtkWidget* w : {filter, sw, buttons}) gtk_box_pack_start(GTK_BOX(dialogContent(d)), w, w == sw, w == sw, 0);
     gtk_widget_show_all(d);

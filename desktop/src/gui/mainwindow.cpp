@@ -508,14 +508,20 @@ void MainWindow::addImageToDownloads(const ImagePtr& img) {
     setStatus("Added to the downloads: " + img->url());
 }
 
-void MainWindow::addSearchToDownloads(SearchTab* tab, bool allPages) {
+void MainWindow::addSearchToDownloads(SearchTab* tab, bool allPages, const std::string& onlySite) {
     if(!allPages) {
-        for(auto& img : tab->images()) addImageToDownloads(img);
-        setStatus("Added " + std::to_string(tab->images().size()) + " images to the downloads");
+        int n = 0;
+        for(auto& img : tab->images()) {
+            if(!onlySite.empty() && (!img->site() || img->site()->url() != onlySite)) continue;
+            addImageToDownloads(img);
+            ++n;
+        }
+        setStatus("Added " + std::to_string(n) + " images to the downloads");
         return;
     }
     Settings& s = app().profile->settings();
     for(auto& [url, page] : tab->pages()) {
+        if(!onlySite.empty() && url != onlySite) continue;
         DownloadQueryGroup g;
         g.query = page->query();
         g.site = page->sitePtr();

@@ -470,9 +470,30 @@ void SearchTab::rebuildGrid() {
             }
             GtkWidget* h = label("");
             gtk_label_set_markup(GTK_LABEL(h), header.c_str());
-            addClass(h, "bg-site-header");
+            gtk_widget_set_hexpand(h, TRUE);
+            gtk_label_set_xalign(GTK_LABEL(h), 0);
             if(errIt != m_errors.end()) addClass(h, "error");
-            gtk_box_pack_start(GTK_BOX(m_resultsBox), h, FALSE, FALSE, 0);
+            GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+            addClass(row, "bg-site-header");
+            gtk_box_append(GTK_BOX(row), h);
+            // Download from this site only, when the search shows several
+            if(m_sites.size() > 1 && page->isLoaded() && !page->images().empty()) {
+                GtkWidget* get = gtk_menu_button_new();
+                gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(get), "document-save-symbolic");
+                gtk_menu_button_set_has_frame(GTK_MENU_BUTTON(get), FALSE);
+                gtk_widget_set_tooltip_text(get, ("Download from " + page->site()->name()).c_str());
+                GtkWidget* menu = newMenu();
+                std::string siteUrl = url;
+                menuItem(menu, "Get this page from " + page->site()->name(), [this, siteUrl] { m_window->addSearchToDownloads(this, false, siteUrl); });
+                menuItem(menu, "Get all from " + page->site()->name(), [this, siteUrl] { m_window->addSearchToDownloads(this, true, siteUrl); });
+                GtkWidget* pop = gtk_popover_new();
+                gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+                addClass(pop, "bg-menu");
+                gtk_popover_set_child(GTK_POPOVER(pop), menu);
+                gtk_menu_button_set_popover(GTK_MENU_BUTTON(get), pop);
+                gtk_box_append(GTK_BOX(row), get);
+            }
+            gtk_box_pack_start(GTK_BOX(m_resultsBox), row, FALSE, FALSE, 0);
         }
         GtkWidget* fb = nullptr;
         if(merge) {

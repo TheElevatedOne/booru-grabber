@@ -84,6 +84,9 @@ public:
     const std::string& pageUrl() const { return m_pageUrl; }
     int position() const { return m_position; }
     const std::string& parentUrl() const { return m_parentUrl; }
+    // The post (gallery) a batch download found this file in, empty for a plain search result
+    const std::string& postKey() const { return m_postKey; }
+    void setPostKey(std::string key) { m_postKey = std::move(key); }
     std::string url(SizeType size = SizeType::Full) const;
     std::string fileUrl() const { return size(SizeType::Full).url; }
     const ImageSize& size(SizeType s) const;
@@ -155,7 +158,7 @@ private:
     Profile* m_profile = nullptr;
     std::shared_ptr<Site> m_site;
     unsigned long long m_id = 0;
-    std::string m_md5, m_name, m_pageUrl, m_detailsUrl, m_parentUrl, m_extension;
+    std::string m_md5, m_name, m_pageUrl, m_detailsUrl, m_parentUrl, m_extension, m_postKey;
     StringList m_search, m_sources, m_extensions;
     nlohmann::json m_identity = nlohmann::json::object();
     std::map<std::string, Var> m_data;

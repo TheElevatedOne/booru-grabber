@@ -658,9 +658,11 @@ void PackLoader::loadNextPage() {
         self->pageLoaded.emit(p);
         int newImages = 0;
         bool reachedTotal = false;
+        std::string postKey = gallery && p->query().gallery ? imageKey(p->query().gallery) : "";
         for(auto& img : p->images()) {
             if(!self->m_seen.insert(imageKey(img)).second) continue;
             newImages++;
+            if(!postKey.empty()) img->setPostKey(postKey);
             if(img->isGallery()) {
                 SearchQuery q;
                 q.gallery = img;
@@ -813,6 +815,10 @@ void BatchDownloader::nextImage() {
     if(m_step != Step::ImageDownload || m_pending.empty()) return;
     ImagePtr img = m_pending.front();
     m_pending.pop_front();
+    if(!img->postKey().empty() && m_skippedPosts.count(img->postKey())) {
+        skipImage(img);
+        return;
+    }
     m_active++;
     auto dl = std::make_shared<ImageDownloader>(m_profile, img, filenameFor(img), expandHome(pathFor(img)), m_processed + m_active, true, false);
     bool getBlacklisted = m_group ? m_group->getBlacklisted : m_getBlacklisted;
@@ -835,6 +841,22 @@ void BatchDownloader::imageFinished(const ImagePtr& img, const SaveResults& resu
     m_downloaders.erase(it);
     m_active--;
     SaveResult res = results.empty() ? SaveResult::Error : results[0].result;
+    // A post listed with none of its files on the site (pawchive): after a few failed files the rest of the post is
+    // skipped instead of every file waiting for its timeout
+    bool failed = res == SaveResult::NetworkError || res == SaveResult::Error || res == SaveResult::DetailsLoadError || res == SaveResult::NotFound;
+    if(failed && !img->postKey().empty() && ++m_postFailures[img->postKey()] >= kPostFailuresBeforeSkip &&
+       m_skippedPosts.insert(img->postKey()).second) {
+        log("[" + (img->site() ? img->site()->url() : std::string()) + "] " + std::to_string(kPostFailuresBeforeSkip) +
+                " files of a post are missing, skipping the rest of it",
+            LogLevel::Warning);
+        std::deque<ImagePtr> keep;
+        for(auto& p : m_pending)
+            if(p->postKey() == img->postKey())
+                skipImage(p);
+            else
+                keep.push_back(p);
+        m_pending.swap(keep);
+    }
     switch(res) {
         case SaveResult::NetworkError:
         case SaveResult::Error:
@@ -859,6 +881,17 @@ void BatchDownloader::imageFinished(const ImagePtr& img, const SaveResults& resu
         if(auto self = weak.lock())
             if(self->m_step == Step::ImageDownload) self->startImages();
     });
+}
+
+void BatchDownloader::skipImage(const ImagePtr& img) {
+    m_counters[NotFound]++;
+    m_processed++;
+    if(m_group) m_group->progressVal = m_group->progressVal + 1;
+    ImageSaveResult one;
+    one.result = SaveResult::NotFound;
+    SaveResults r{one};
+    imageSaved.emit(img, r);
+    progressChanged.emit();
 }
 
 void BatchDownloader::allFinished() {

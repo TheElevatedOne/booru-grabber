@@ -9,6 +9,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 
 - A folder for each search (**Settings → Saving**, on by default): files go to a folder named after the search's first 5 tags inside the download folder, unless the Destination field is filled in. "Get all" over several sites skips the sites that found nothing.
 - Sites that moved (chan.sankakucomplex.com, hijiribe/sonohara.donmai.us, api.rule34.xxx) keep their settings, sign-in and place in the picked sites under the new address.
+- Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
+- With several sites in a search, each site's header has a download button for that site's page or all of it.
+- A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.
 - Site sources from the Android app: Sankaku Complex now www.sankakucomplex.com (originals without signing in), NHentai API v2, ArtStation search, Newgrounds Art rewrite, rule34.xxx through its website first, shima.donmai.us, konachan.net, and the new sources Pixilart and Alpha Coders. exhentai.org and Anime pictures are gone. Sources can be plain `model.js` files shared with the Android app.
 - Sites can have their own icon (cum.st, pawchive.pw).
 - Site requests can carry a value fetched first: a page's `<meta>` tag (`meta:<name>@<path>`) or a key of a POST answer (`token:<key>@<path>`), kept 15 minutes.

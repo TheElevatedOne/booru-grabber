@@ -86,7 +86,8 @@ GtkWidget* findWidget(GtkWidget* root, const std::function<bool(GtkWidget*)>& ma
 GtkWidget* findMenuItem(GtkWidget* menu, const std::string& text) {
     return findWidget(menu, [&](GtkWidget* w) {
         if(!GTK_IS_BUTTON(w) || !gtk_widget_has_css_class(w, "bg-menuitem")) return false;
-        return findWidget(w, [&](GtkWidget* l) { return GTK_IS_LABEL(l) && text == gtk_label_get_text(GTK_LABEL(l)); }) != nullptr;
+        // The start of the label is enough ("Choose sites" for "Choose sites…")
+        return findWidget(w, [&](GtkWidget* l) { return GTK_IS_LABEL(l) && std::string(gtk_label_get_text(GTK_LABEL(l))).rfind(text, 0) == 0; }) != nullptr;
     });
 }
 

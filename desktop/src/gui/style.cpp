@@ -40,7 +40,7 @@ static const char* kCss = R"CSS(
 .bg-results { background-color: @theme_base_color; }
 .bg-results flowbox, .bg-results flowboxchild { background-color: @theme_base_color; padding: 0; }
 .bg-site-header { padding: 6px 8px 2px 8px; font-weight: bold; }
-.bg-site-header.error { color: @error_color; }
+.bg-site-header.error, .bg-site-header .error { color: @error_color; }
 .bg-thumb { padding: 3px; border: 3px solid transparent; background-color: @theme_base_color; }
 .bg-thumb:hover { border-color: mix(@theme_base_color, @theme_fg_color, 0.25); }
 .bg-thumb.selected { border-color: @theme_selected_bg_color; background-color: mix(@theme_base_color, @theme_selected_bg_color, 0.25); }

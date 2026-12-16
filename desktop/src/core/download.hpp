@@ -172,6 +172,10 @@ private:
     std::vector<DownloadQueryImage> m_images;
     std::shared_ptr<PackLoader> m_packLoader;
     std::deque<ImagePtr> m_pending;
+    static constexpr int kPostFailuresBeforeSkip = 3;
+    std::map<std::string, int> m_postFailures;
+    std::set<std::string> m_skippedPosts;
+    void skipImage(const ImagePtr& img);
     std::map<Image*, std::shared_ptr<ImageDownloader>> m_downloaders;
     std::vector<ImagePtr> m_failed;
     Step m_step = Step::NotStarted;
