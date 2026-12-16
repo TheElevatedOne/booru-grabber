@@ -99,12 +99,19 @@ void writeScreenshot(GtkWidget* w, const std::string& file) {
         log("Screenshot failed: nothing to capture", LogLevel::Error);
         return;
     }
-    GdkPaintable* paintable = gtk_widget_paintable_new(w);
+    // Draw the widget now (a widget paintable only repeats the last frame, which windows that never got one lack)
+    GdkPaintable* paintable = nullptr;
     GtkSnapshot* snap = gtk_snapshot_new();
-    gdk_paintable_snapshot(paintable, GDK_SNAPSHOT(snap), width, height);
+    GTK_WIDGET_GET_CLASS(w)->snapshot(w, snap);
     GskRenderNode* node = gtk_snapshot_free_to_node(snap);
     if(!node) {
-        g_object_unref(paintable);
+        paintable = gtk_widget_paintable_new(w);
+        snap = gtk_snapshot_new();
+        gdk_paintable_snapshot(paintable, GDK_SNAPSHOT(snap), width, height);
+        node = gtk_snapshot_free_to_node(snap);
+    }
+    if(!node) {
+        if(paintable) g_object_unref(paintable);
         gsk_renderer_unrealize(renderer);
         g_object_unref(renderer);
         log("Screenshot failed: nothing drawn", LogLevel::Error);
@@ -118,7 +125,7 @@ void writeScreenshot(GtkWidget* w, const std::string& file) {
         log("Screenshot failed: cannot write " + file, LogLevel::Error);
     g_object_unref(tex);
     gsk_render_node_unref(node);
-    g_object_unref(paintable);
+    if(paintable) g_object_unref(paintable);
     gsk_renderer_unrealize(renderer);
     g_object_unref(renderer);
 }
