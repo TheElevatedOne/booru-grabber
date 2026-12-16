@@ -100,13 +100,22 @@ void writeScreenshot(GtkWidget* w, const std::string& file) {
         return;
     }
     // Draw the widget now (a widget paintable only repeats the last frame, which windows that never got one lack)
+    // A widget waiting for a new layout (a video's position label changes 4 times a second) draws nothing: let the
+    // frame clock lay it out and try again
     GdkPaintable* paintable = nullptr;
-    GtkSnapshot* snap = gtk_snapshot_new();
-    GTK_WIDGET_GET_CLASS(w)->snapshot(w, snap);
-    GskRenderNode* node = gtk_snapshot_free_to_node(snap);
+    GskRenderNode* node = nullptr;
+    for(int attempt = 0; attempt < 100 && !node; ++attempt) {
+        if(attempt) {
+            g_usleep(2000);
+            while(g_main_context_iteration(nullptr, FALSE)) {}
+        }
+        GtkSnapshot* snap = gtk_snapshot_new();
+        GTK_WIDGET_GET_CLASS(w)->snapshot(w, snap);
+        node = gtk_snapshot_free_to_node(snap);
+    }
     if(!node) {
         paintable = gtk_widget_paintable_new(w);
-        snap = gtk_snapshot_new();
+        GtkSnapshot* snap = gtk_snapshot_new();
         gdk_paintable_snapshot(paintable, GDK_SNAPSHOT(snap), width, height);
         node = gtk_snapshot_free_to_node(snap);
     }

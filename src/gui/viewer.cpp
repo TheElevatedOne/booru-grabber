@@ -343,6 +343,22 @@ void ViewerWindow::load() {
         }
         if(!r.ok() || startsWith(toLower(r.header("content-type")), "text/html")) {
             removeFile(tmp);
+            // Listings parsed from HTML guess the extension from the thumbnail: try the others like a download does
+            if(r.status == 404 && size == SizeType::Full) {
+                std::string next = img->nextExtension();
+                if(!next.empty()) {
+                    img->setUrl(urlSetExtension(img->url(size), next));
+                    log("Image not found. New try with extension " + next + " (" + img->url(size) + ")...", LogLevel::Info);
+                    // Not from inside this reply's own callback
+                    auto* retry = new std::pair<ViewerWindow*, std::weak_ptr<bool>>(this, alive);
+                    g_idle_add_once([](gpointer d) {
+                        auto* p = static_cast<std::pair<ViewerWindow*, std::weak_ptr<bool>>*>(d);
+                        if(p->second.lock()) p->first->load();
+                        delete p;
+                    }, retry);
+                    return;
+                }
+            }
             loaded("", false, r.ok() ? "The site returned a web page instead of the file" : r.error);
             return;
         }
