@@ -1,8 +1,9 @@
-# Builds booru-grabber on Arch Linux, runs the unit tests and packages the /usr release tarball and the
-# portable directory. The AppImage is built on Ubuntu 24.04 so it runs on older distributions, and the
-# Windows zip in MSYS2 (UCRT64).
-# Pushing a tag such as 1.0.0 also publishes a GitHub release with these files; the booru-grabber-bin
-# AUR package downloads the tarball. The release notes are the tag's section in CHANGELOG.md.
+# Builds the desktop program (desktop/) on Arch Linux, runs the unit tests and packages the /usr release tarball
+# and the portable directory. The AppImage is built on Ubuntu 24.04 so it runs on older distributions, and the
+# Windows zip in MSYS2 (UCRT64). The Android app (mobile/) is built with Gradle.
+# Both share the version in the VERSION file. Pushing a tag such as 1.0.0 publishes a GitHub release with all of
+# these files; the booru-grabber-bin AUR package downloads the tarball. The release notes are the tag's sections
+# in desktop/CHANGELOG.md and mobile/CHANGELOG.md.
 name: Build
 
 on:
@@ -22,8 +23,12 @@ jobs:
     container: archlinux:base-devel
     outputs:
       version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: desktop
     steps:
       - name: Install dependencies
+        working-directory: ${{ github.workspace }}
         run: |
           pacman -Syu --noconfirm --needed git cmake ninja gtk4 libsoup3 libxml2 sqlite gdk-pixbuf2 nlohmann-json \
             quickjs-ng typescript gstreamer gst-plugins-base-libs catch2 nettle libsecret webkitgtk-6.0 \
@@ -36,10 +41,10 @@ jobs:
       - name: Version
         id: version
         run: |
-          version=$(sed -n 's/^project(booru-grabber VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          version=$(cat ../VERSION)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$version" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match the project version $version in CMakeLists.txt"
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the version $version in VERSION"
             exit 1
           fi
 
@@ -66,14 +71,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: booru-grabber-linux-x86_64
-          path: dist/*
+          path: desktop/dist/*
           if-no-files-found: error
 
   appimage:
     name: AppImage (Ubuntu 24.04 x86_64)
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: desktop
     steps:
       - name: Install dependencies
+        working-directory: ${{ github.workspace }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ git curl file pkg-config \
@@ -89,13 +98,13 @@ jobs:
       # quickjs-ng is not packaged on Ubuntu, so CMake downloads and builds it (BOORU_GRABBER_FETCH_QUICKJS)
       - name: Build AppImage
         run: |
-          version=$(sed -n 's/^project(booru-grabber VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          version=$(cat ../VERSION)
           packaging/build-appimage.sh "$version" x86_64
 
       - uses: actions/upload-artifact@v4
         with:
           name: booru-grabber-appimage-x86_64
-          path: dist/*
+          path: desktop/dist/*
           if-no-files-found: error
 
   windows:
@@ -104,6 +113,7 @@ jobs:
     defaults:
       run:
         shell: msys2 {0}
+        working-directory: desktop
     steps:
       - uses: msys2/setup-msys2@v2
         with:
@@ -126,7 +136,7 @@ jobs:
 
       - name: Build and package
         run: |
-          version=$(sed -n 's/^project(booru-grabber VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          version=$(cat ../VERSION)
           packaging/windows/make-windows-zip.sh "$version"
 
       - name: Test
@@ -155,17 +165,68 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-screenshots
-          path: shots/*.png
+          path: desktop/shots/*.png
 
       - uses: actions/upload-artifact@v4
         with:
           name: booru-grabber-windows-x86_64
-          path: dist/*.zip
+          path: desktop/dist/*.zip
+          if-no-files-found: error
+
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
+
+      - name: Version
+        run: |
+          version=$(cat ../VERSION)
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the version $version in VERSION"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          BOORU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BOORU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          BOORU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Signed with the release key when the repository has one, else with this runner's debug key
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export BOORU_KEYSTORE="$RUNNER_TEMP/release.jks"
+          fi
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/booru-grabber-$VERSION-android.apk"
+          (cd dist && sha256sum "booru-grabber-$VERSION-android.apk" > "booru-grabber-$VERSION-android.apk.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: booru-grabber-android
+          path: mobile/dist/*
           if-no-files-found: error
 
   release:
     name: Publish release
-    needs: [build, appimage, windows]
+    needs: [build, appimage, windows, android]
     # A failed AppImage build does not hold back the tarballs
     if: github.ref_type == 'tag' && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
@@ -183,14 +244,20 @@ jobs:
       - name: Release notes
         run: |
           # The lines between "## <tag>" and the next "## " heading.
-          awk -v v="$GITHUB_REF_NAME" '
-            /^## / { if (found) exit; if ($0 == "## " v) { found = 1; next } }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "::error::CHANGELOG.md has no \"## $GITHUB_REF_NAME\" section"
-            exit 1
-          fi
+          section() {  # the lines between "## <tag>" and the next "## " heading of a changelog
+            awk -v v="$GITHUB_REF_NAME" '
+              /^## / { if (found) exit; if ($0 == "## " v) { found = 1; next } }
+              found { print }
+            ' "$1"
+          }
+          for part in "Desktop:desktop/CHANGELOG.md" "Android:mobile/CHANGELOG.md"; do
+            notes=$(section "${part#*:}")
+            if [ -z "$notes" ]; then
+              echo "::error::${part#*:} has no \"## $GITHUB_REF_NAME\" section"
+              exit 1
+            fi
+            printf '## %s\n%s\n\n' "${part%%:*}" "$notes" >> release-notes.md
+          done
           cat release-notes.md
 
       - name: Publish

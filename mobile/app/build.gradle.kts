@@ -6,6 +6,11 @@ plugins {
 
 val sdk = (findProperty("compileSdk") as String?)?.toInt() ?: 37
 
+// One version for the Android app and the desktop program: the VERSION file at the top of the repository
+val appVersion = rootProject.file("../VERSION").readText().trim()
+val versionParts = appVersion.split(".").map { it.toInt() }
+require(versionParts.size == 3) { "../VERSION must hold the version (x.y.z), found \"$appVersion\"" }
+
 android {
     namespace = "io.github.theelevatedone.boorugrabber"
     compileSdk = sdk
@@ -15,8 +20,8 @@ android {
         applicationId = "io.github.theelevatedone.boorugrabber"
         minSdk = 29 // Android 10
         targetSdk = sdk
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName = appVersion
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -33,6 +38,17 @@ android {
         }
     }
 
+    // A real release key when BOORU_KEYSTORE (and its passwords) are set, as in the GitHub release build
+    val keystore = System.getenv("BOORU_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+    if (keystore != null && keystore.exists()) {
+        signingConfigs.create("release") {
+            storeFile = keystore
+            storePassword = System.getenv("BOORU_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("BOORU_KEY_ALIAS")
+            keyPassword = System.getenv("BOORU_KEY_PASSWORD") ?: System.getenv("BOORU_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -41,8 +57,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Sideload-only: sign release with the debug key unless a real keystore is configured.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sideload-only: signed with the debug key unless a release key is configured (see above)
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

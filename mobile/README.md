@@ -5,12 +5,12 @@
 <p align="center"><img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Booru Grabber app icon" width="128"></p>
 
 An Android app that searches imageboards and boorus (Danbooru, Gelbooru, e621, Pixiv, Hitomi, …) and downloads images
-with filenames built from their tags. It is a port of the desktop [Booru Grabber][master] to Kotlin and Material 3,
+with filenames built from their tags. It is a port of the desktop [Booru Grabber](../desktop/README.md) to Kotlin and Material 3,
 and it runs the desktop version's site scripts unchanged.
 
-> [!IMPORTANT]
-> This is the `android` branch. The desktop program (Linux and Windows, GTK 3) lives on [`master`][master]; the two
-> branches share no history.
+> [!NOTE]
+> This is the Android half of the [Booru Grabber repository](../README.md). The desktop program (Linux and Windows,
+> GTK 4) is in [`desktop/`](../desktop/README.md); both share one version number and one release.
 
 ![Search results from two sites, the image viewer, the search bar with its site chips, and the site picker](docs/screenshots/overview.png)
 
@@ -55,10 +55,11 @@ and it runs the desktop version's site scripts unchanged.
 
 ## Installation
 
-There is no release yet. Build the APK yourself ([Building](#building)) and install it:
+Download `booru-grabber-<version>-android.apk` from the [latest release][releases] and open it on the phone (allow
+installing from your browser or file manager when Android asks), or install it from a computer:
 
 ```sh
-adb install app/build/outputs/apk/release/app-release.apk
+adb install booru-grabber-1.0.0-android.apk
 ```
 
 On the first download the app asks to be left out of battery saving. Allow it, and on Xiaomi, Huawei, Oppo, Vivo or
@@ -93,21 +94,22 @@ the background before the pop-up shows (15 by default).
 You need JDK 21, the Android SDK (platform 37), NDK 28.2.13676358 and CMake (both from the SDK manager).
 
 ```sh
-git clone -b android https://github.com/TheElevatedOne/booru-grabber.git booru-grabber-android
-cd booru-grabber-android
+git clone https://github.com/TheElevatedOne/booru-grabber.git
+cd booru-grabber/mobile
 ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
 ./gradlew assembleDebug     # app id io.github.theelevatedone.boorugrabber.debug, installs next to the release
 ```
 
-The release build is minified with R8 and signed with the debug key, so it installs over earlier builds of the same
-machine only.
+The release build is minified with R8. It is signed with your debug key, so it installs over earlier builds of the
+same machine only; set `BOORU_KEYSTORE`, `BOORU_KEYSTORE_PASSWORD`, `BOORU_KEY_ALIAS` and `BOORU_KEY_PASSWORD` to
+sign it with a release key instead. The version comes from the `VERSION` file at the top of the repository.
 
 ### Site scripts
 
 The site scripts come from the desktop project. To refresh them from a built desktop tree:
 
 ```sh
-tools/sync-sites.sh ~/path/to/booru-grabber   # needs build/share/booru-grabber from cmake --build build
+tools/sync-sites.sh   # from ../desktop; needs build/share/booru-grabber there (cmake --build build)
 ```
 
 Sources that were updated here first (Sankaku, NHentai, ArtStation, Newgrounds Art, Hitomi, …) are kept; the list
@@ -124,7 +126,7 @@ its script asks the app for `hitomi-api://` addresses.
 
 ## License
 
-[Apache License 2.0](LICENSE), like the desktop version. QuickJS-ng is MIT-licensed
+[Apache License 2.0](../LICENSE), like the desktop version. QuickJS-ng is MIT-licensed
 ([app/src/main/cpp/quickjs/LICENSE](app/src/main/cpp/quickjs/LICENSE)).
 
-[master]: https://github.com/TheElevatedOne/booru-grabber
+[releases]: https://github.com/TheElevatedOne/booru-grabber/releases/latest

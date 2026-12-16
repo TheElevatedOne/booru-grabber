@@ -6,3 +6,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+
+  - package-ecosystem: "gradle"
+    target-branch: "master"
+    directory: "/mobile"
+    schedule:
+      interval: "weekly"

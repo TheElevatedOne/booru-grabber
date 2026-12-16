@@ -22,7 +22,7 @@ qjs=$(ldd "$dir/booru-grabber" | awk '/libqjs/ { print $3 }')
 if [ -n "$qjs" ]; then
   cp -L "$qjs" "$dir/lib/"
 fi
-cp "$root/README.md" "$root/CHANGELOG.md" "$root/LICENSE" "$root/NOTICE" "$dir/"
+cp "$root/README.md" "$root/CHANGELOG.md" "$root/../LICENSE" "$root/NOTICE" "$dir/"
 mkdir -p "$root/dist"
 tar --owner=0 --group=0 -C "$stage/out" -czf "$root/dist/$name.tar.gz" "$name"
 (cd "$root/dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")

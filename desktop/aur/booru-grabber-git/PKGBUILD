@@ -43,7 +43,7 @@ prepare() {
 }
 
 build() {
-  cmake -B build -S "$_pkgname" -G Ninja \
+  cmake -B build -S "$_pkgname/desktop" -G Ninja \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBOORU_GRABBER_RELOCATABLE=OFF \
@@ -56,6 +56,6 @@ build() {
 package() {
   DESTDIR="$pkgdir" cmake --install build
   cd "$_pkgname"
-  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/$_pkgname"
-  install -Dm644 LICENSE NOTICE -t "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 desktop/README.md desktop/CHANGELOG.md -t "$pkgdir/usr/share/doc/$_pkgname"
+  install -Dm644 LICENSE desktop/NOTICE -t "$pkgdir/usr/share/licenses/$pkgname"
 }

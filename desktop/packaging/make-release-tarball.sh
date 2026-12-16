@@ -17,7 +17,7 @@ mkdir -p "$stage/$name"
 cp -a "$stage/install/usr/." "$stage/$name/"
 # /etc/booru-grabber/settings.ini (system defaults)
 cp -a "$stage/install/etc" "$stage/$name/"
-cp "$root/README.md" "$root/CHANGELOG.md" "$root/LICENSE" "$root/NOTICE" "$stage/$name/"
+cp "$root/README.md" "$root/CHANGELOG.md" "$root/../LICENSE" "$root/NOTICE" "$stage/$name/"
 mkdir -p "$root/dist"
 tar --owner=0 --group=0 -C "$stage" -czf "$root/dist/$name.tar.gz" "$name"
 (cd "$root/dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")

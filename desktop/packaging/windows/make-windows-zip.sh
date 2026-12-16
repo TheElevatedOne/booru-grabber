@@ -82,7 +82,7 @@ while [ ${#queue[@]} -gt 0 ]; do
     done < <(ldd "$file" 2>/dev/null | awk '{print $3}' | grep -i "^$prefix/bin/" || true)
 done
 
-cp "$root/LICENSE" "$root/NOTICE" "$root/CHANGELOG.md" "$stage/"
+cp "$root/../LICENSE" "$root/NOTICE" "$root/CHANGELOG.md" "$stage/"
 cat > "$stage/README.txt" <<EOF
 Booru Grabber $version for Windows (x86_64)
 

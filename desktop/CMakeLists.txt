@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
-project(booru-grabber VERSION 1.0.0
+# One version for the desktop program and the Android app: the VERSION file at the top of the repository
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION" BOORU_GRABBER_VERSION LIMIT_COUNT 1)
+if(NOT BOORU_GRABBER_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "../VERSION must hold the version (x.y.z), found \"${BOORU_GRABBER_VERSION}\"")
+endif()
+project(booru-grabber VERSION ${BOORU_GRABBER_VERSION}
     DESCRIPTION "Imageboard/booru downloader with powerful file naming"
     HOMEPAGE_URL "https://github.com/TheElevatedOne/booru-grabber"
     LANGUAGES C CXX)
