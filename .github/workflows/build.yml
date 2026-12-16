@@ -190,7 +190,10 @@ jobs:
       - name: Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # Android 17's platform is listed as android-37.0 (minor SDK versions); older tool lists call it android-37
+          "$sdkmanager" "platforms;android-37.0" >/dev/null || "$sdkmanager" "platforms;android-37" >/dev/null
+          "$sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
 
       - name: Version
         run: |
