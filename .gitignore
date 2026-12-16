@@ -1,16 +1,7 @@
+# Captures of browser sessions contain cookies
+*.har
+# Old build trees from before the desktop/ and mobile/ split
 /build*/
 /dist/
 /.cache/
 compile_commands.json
-# npm (only needed when tsc is not installed)
-node_modules/
-/sites/**/*.js
-!/sites/jest.config.js
-# makepkg output
-/aur/*/src/
-/aur/*/pkg/
-/aur/*/booru-grabber/
-/aur/*/*.tar.*
-/aur/*/*.log
-# AppImage tools downloaded by packaging/build-appimage.sh
-/packaging/.tools/
