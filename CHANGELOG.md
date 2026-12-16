@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](https://github.com/Bionus/imgbrd-grabber)
+First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](https://github.com/Bionus/imgbrd-grabber)
 7.14.0.
 
 ### Added
@@ -24,7 +24,7 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 - Downloads that fail with a timeout, a dropped connection or a server error (HTTP 5xx) are tried again, 3 times by default after 5, 10 and 15 s (**Settings → Save → Retries after a network error**).
 - pawchive: opening a post with several files no longer logs two warnings each time (the HTML source, which can't open posts, is skipped).
 - Several copies of the program can run at once, each with its own window. The first one keeps the saved tabs, download list, monitors and tray icon; later ones start with a fresh tab. Settings changed in any of them are merged when saved instead of overwriting each other.
-- GTK 3 interface with the Qt version's layout: search tabs with a tags / favorites / view later / wiki sidebar,
+- GTK 4 interface (no libadwaita) with the Qt version's layout: search tabs with a tags / favorites / view later / wiki sidebar,
   Favorites, Downloads, Monitors and Log tabs, image viewer, site and settings dialogs. Colours follow the
   GTK theme, corners are square and the window uses the compositor's decorations.
 - Core library `libbooru-grabber.so` (GLib, libsoup 3, quickjs-ng, lexbor, libxml2, SQLite) shared by the
@@ -67,8 +67,8 @@ First release of Booru Grabber, a C++17 / GTK 3 rewrite of [Bionus' Qt program](
 - `--import-profile DIR` and *File → Import old profile…* copy settings, favorites, lists, the MD5
   database, monitors, per-site settings and tag databases from a profile of the Qt version. Nothing is imported
   automatically and the old profile is never modified.
-- Video playback through GStreamer (no GTK video sink plugin needed), optional tray icon through
-  libayatana-appindicator, desktop notifications for monitors.
+- Video playback through GStreamer (no GTK video sink plugin needed), optional tray icon as a
+  StatusNotifierItem (no extra library), desktop notifications for monitors.
 - `pixiv://` links are handled by the desktop file, so Pixiv's PKCE login works on Linux (it was Windows only).
 - File type detection for WebP, AVIF, HEIC, JPEG XL and ZIP when fixing wrong extensions.
 - Sources are compiled with TypeScript 5.9 or 6 (ES2020 target) and checked by the C++ test suite against

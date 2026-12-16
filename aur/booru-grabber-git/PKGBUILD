@@ -8,9 +8,9 @@ pkgdesc='Imageboard/booru downloader with powerful file naming (git version)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/TheElevatedOne/booru-grabber'
 license=('Apache-2.0')
-depends=('gcc-libs' 'glibc' 'glib2' 'gtk3' 'cairo' 'pango' 'gdk-pixbuf2' 'libsoup3' 'libxml2' 'sqlite'
-         'quickjs-ng' 'gstreamer' 'gst-plugins-base-libs' 'libayatana-appindicator' 'nettle' 'libsecret'
-         'webkit2gtk-4.1')
+depends=('gcc-libs' 'glibc' 'glib2' 'gtk4' 'cairo' 'pango' 'gdk-pixbuf2' 'libsoup3' 'libxml2' 'sqlite'
+         'quickjs-ng' 'gstreamer' 'gst-plugins-base-libs' 'nettle' 'libsecret'
+         'webkitgtk-6.0')
 makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'nlohmann-json' 'typescript')
 optdepends=('gst-plugins-good: WebM (VP8/VP9) video playback'
             'gst-libav: MP4 (H.264) video playback'

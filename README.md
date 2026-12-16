@@ -6,7 +6,7 @@
 
 A Linux and Windows program that searches imageboards and boorus (Danbooru, Gelbooru, e621, Pixiv, …) and downloads images
 with filenames built from their tags. It also downloads whole creators from Kemono-style archives (kemono, coomer,
-cum.st, pawchive): paste the creator's link as the search. Written in C++ with GTK 3.
+cum.st, pawchive): paste the creator's link as the search. Written in C++ with GTK 4 (no libadwaita).
 
 ![Search tab with the tag sidebar and a grid of results from safebooru.org](docs/screenshots/search.png)
 
@@ -58,7 +58,7 @@ Both can be installed next to the Qt version: every file and folder is named `bo
 
 ### Release files
 
-Each [release][releases] has four x86_64 builds. The Linux tarballs use the system's GTK 3, libsoup 3, libxml2,
+Each [release][releases] has four x86_64 builds. The Linux tarballs use the system's GTK 4, libsoup 3, libxml2,
 SQLite and gdk-pixbuf; the AppImage and the Windows zip bundle them.
 
 | File | Install | Profile kept in |
@@ -87,15 +87,15 @@ The Windows build is made in MSYS2 (UCRT64) by `packaging/windows/make-windows-z
 
 ## Building
 
-Requirements: a C++17 compiler, CMake 3.16+, GLib 2.74+, GTK 3.24, libsoup 3, libxml2, SQLite 3, gdk-pixbuf,
+Requirements: a C++17 compiler, CMake 3.16+, GLib 2.74+, GTK 4.14+, libsoup 3, libxml2, SQLite 3, gdk-pixbuf,
 nlohmann-json 3.9+, quickjs-ng (downloaded and built if missing), and TypeScript 5.9+ (`tsc`, or `npm` to fetch
-it) to compile the site sources. Optional: GStreamer 1.x for video, libayatana-appindicator for the tray icon,
-Catch2 3 for the tests.
+it) to compile the site sources. Optional: GStreamer 1.x for video, WebKitGTK 6.0 for the sign-in window, Catch2 3 for
+the tests.
 
 ```sh
 # Arch
-sudo pacman -S --needed base-devel cmake ninja gtk3 libsoup3 libxml2 sqlite gdk-pixbuf2 nlohmann-json quickjs-ng \
-  typescript gstreamer gst-plugins-base-libs libayatana-appindicator catch2
+sudo pacman -S --needed base-devel cmake ninja gtk4 libsoup3 libxml2 sqlite gdk-pixbuf2 nlohmann-json quickjs-ng \
+  typescript gstreamer gst-plugins-base-libs webkitgtk-6.0 catch2
 ```
 
 ```sh
@@ -113,7 +113,7 @@ The build tree runs without installing: `./build/bin/booru-grabber`.
 |---|---|---|
 | `BOORU_GRABBER_GUI` | `ON` | Build the GTK interface |
 | `BOORU_GRABBER_TESTS` | `ON` | Build the tests (needs Catch2 3) |
-| `BOORU_GRABBER_TRAY` | `ON` | Tray icon when libayatana-appindicator is found |
+| `BOORU_GRABBER_TRAY` | `ON` | Tray icon (StatusNotifierItem, Linux only) |
 | `BOORU_GRABBER_PORTABLE` | `OFF` | Install as one self-contained folder that keeps its profile inside |
 | `BOORU_GRABBER_RELOCATABLE` | `ON` | `$ORIGIN`-relative RPATH, so the installed tree can be moved |
 | `BOORU_GRABBER_FETCH_QUICKJS` | `ON` | Download quickjs-ng when it isn't installed |

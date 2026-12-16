@@ -31,7 +31,7 @@ DESTDIR="$stage/AppDir" cmake --install "$stage/build" --strip >/dev/null
 
 mkdir -p "$root/dist"
 cd "$stage"
-export PATH="$tools:$PATH" DEPLOY_GTK_VERSION=3 APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$arch" LINUXDEPLOY_OUTPUT_VERSION="$version"
+export PATH="$tools:$PATH" DEPLOY_GTK_VERSION=4 APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$arch" LINUXDEPLOY_OUTPUT_VERSION="$version"
 "$tools/linuxdeploy-$arch.AppImage" --appdir AppDir --plugin gtk --output appimage \
   --desktop-file AppDir/usr/share/applications/io.github.TheElevatedOne.BooruGrabber.desktop \
   --icon-file AppDir/usr/share/icons/hicolor/128x128/apps/booru-grabber.png \

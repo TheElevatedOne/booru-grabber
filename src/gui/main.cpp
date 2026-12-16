@@ -4,7 +4,9 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <cstdio>
+#include <functional>
 
 #include "config.hpp"
 #include "core/download.hpp"
@@ -69,6 +71,23 @@ void settle(int ms) {
         while(g_main_context_pending(nullptr)) g_main_context_iteration(nullptr, FALSE);
         g_usleep(10000);
     }
+}
+
+// First widget under root (depth first, popovers included) that matches
+GtkWidget* findWidget(GtkWidget* root, const std::function<bool(GtkWidget*)>& match) {
+    if(!root) return nullptr;
+    if(match(root)) return root;
+    for(GtkWidget* c = gtk_widget_get_first_child(root); c; c = gtk_widget_get_next_sibling(c))
+        if(GtkWidget* f = findWidget(c, match)) return f;
+    return nullptr;
+}
+
+// The menu item button in a menu whose label reads text (without mnemonic underscores)
+GtkWidget* findMenuItem(GtkWidget* menu, const std::string& text) {
+    return findWidget(menu, [&](GtkWidget* w) {
+        if(!GTK_IS_BUTTON(w) || !gtk_widget_has_css_class(w, "bg-menuitem")) return false;
+        return findWidget(w, [&](GtkWidget* l) { return GTK_IS_LABEL(l) && text == gtk_label_get_text(GTK_LABEL(l)); }) != nullptr;
+    });
 }
 
 void writeScreenshot(GtkWidget* w, const std::string& file) {
@@ -200,10 +219,44 @@ void onStartup(GtkApplication* gtkApp) {
                         g_offscreen = moveOffscreen(w, 1000, 760);
                         // Take the session a little before the screenshot
                         g_timeout_add_seconds((guint)std::max(2, g_opts.screenshotDelay / 2 - 2), [](gpointer p) -> gboolean {
+                            // Screenshot first: taking the session closes the window
+                            writeScreenshot(GTK_WIDGET(p), g_opts.screenshot);
+                            g_offscreen = nullptr;
                             useLoginBrowserSession(GTK_WINDOW(p));
                             return G_SOURCE_REMOVE;
                         }, w);
                     }
+            } else if(page.rfind("menu:", 0) == 0) {  // "menu:<Top>[:<Item>]": open a menu bar menu, click an item in it
+                std::string rest = page.substr(5), item;
+                auto colon = rest.find(':');
+                if(colon != std::string::npos) {
+                    item = rest.substr(colon + 1);
+                    rest = rest.substr(0, colon);
+                }
+                GtkWidget* button = findWidget(GTK_WIDGET(g_window->window()), [&](GtkWidget* w) {
+                    if(!GTK_IS_MENU_BUTTON(w)) return false;
+                    std::string l = gtk_menu_button_get_label(GTK_MENU_BUTTON(w)) ? gtk_menu_button_get_label(GTK_MENU_BUTTON(w)) : "";
+                    l.erase(std::remove(l.begin(), l.end(), '_'), l.end());
+                    return l == rest;
+                });
+                if(!button) {
+                    log("No menu " + rest, LogLevel::Warning);
+                    return G_SOURCE_REMOVE;
+                }
+                gtk_menu_button_popup(GTK_MENU_BUTTON(button));
+                GtkWidget* pop = GTK_WIDGET(gtk_menu_button_get_popover(GTK_MENU_BUTTON(button)));
+                if(item.empty()) {
+                    g_offscreen = pop;
+                } else if(GtkWidget* b = findMenuItem(pop, item)) {
+                    log("Clicking menu item " + item, LogLevel::Info);
+                    g_signal_emit_by_name(b, "clicked");
+                } else {
+                    log("No menu item " + item, LogLevel::Warning);
+                }
+            } else if(page.rfind("context:", 0) == 0) {  // "context:<tag>": the tag context menu, as a right click opens it
+                GtkWidget* at = gtk_window_get_child(g_window->window());
+                g_window->tagMenu(page.substr(8), at, 120, 80, g_window->currentSearchTab());
+                g_offscreen = findWidget(at, [](GtkWidget* w) { return GTK_IS_POPOVER(w) && gtk_widget_get_visible(w); });
             } else if(page.rfind("settings", 0) == 0)  // "settings" or "settings:<page id>"
                 settingsDialog(g_window->window(), page.size() > 9 ? page.substr(9) : "");  // runs its own loop until the screenshot closes it
             else if(!g_window->showPage(page))
