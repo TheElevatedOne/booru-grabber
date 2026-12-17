@@ -54,6 +54,10 @@ public:
     std::string baseUrl() const;
     // Kemono-style archives search post text, not tags
     bool tagless() const;
+    // Every API needs a signed-in account (Pixiv, Nijie…)
+    bool requiresLogin() const;
+    // The site only works with an account and none was given yet: ask for one as soon as it is picked
+    bool needsLoginSetup() const;
     // How many tags a search may have in all (0: no blacklist exclusions added); the lowest limits for guests
     int searchTagLimit() const;
     // A download limit ("simultaneous", "throttle_page"…): the site's own setting or defaults.ini, else the value

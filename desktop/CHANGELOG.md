@@ -18,6 +18,7 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 - **Settings → Saving → Speed limits**: connections and seconds between requests for every site; FurAffinity, Pixiv, Sankaku,
   E-Hentai, Nijie, Kemono, DeviantArt and Newgrounds use slower recommended values, and a site's own values are only kept when
   they differ. Up to 16 images download at once (default 4), as in the Android app.
+- Picking a site that only works with an account (Pixiv, Nijie…) asks you to sign in and opens its Login tab.
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.

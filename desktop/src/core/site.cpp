@@ -1029,6 +1029,20 @@ void Site::applyThrottling() {
     m_scheduler.setInterval((int)QueryType::Retry, (int)(downloadSetting("throttle_retry") * 1000));
 }
 
+bool Site::requiresLogin() const {
+    if(m_apis.empty()) return false;
+    for(Api* a : m_apis)
+        if(!a->needAuth()) return false;
+    return true;
+}
+
+bool Site::needsLoginSetup() const {
+    if(!requiresLogin() || isLoggedIn()) return false;
+    for(const char* k : {"auth/pseudo", "auth/password", "auth/accessToken", "auth/refreshToken", "auth/apiKey", "auth/userId"})
+        if(!m_settings->get(k).empty()) return false;
+    return m_settings->getList("cookies").empty();
+}
+
 bool Site::tagless() const {
     static const std::set<std::string> sources{"Kemono", "Cum.st"};
     return m_source && sources.count(m_source->diskName());

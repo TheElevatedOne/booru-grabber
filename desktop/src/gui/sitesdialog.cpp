@@ -106,6 +106,7 @@ static std::string selectedUrl(GtkWidget* view) {
 }
 
 bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
+    const StringList before = sites;
     GtkWidget* d = dialog(parent, "Sites", 520, 600);
     auto checked = std::make_shared<StringList>(sites);
     GtkTreeStore* store = gtk_tree_store_new(S_COLS, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_BOOLEAN, GDK_TYPE_PIXBUF, G_TYPE_STRING);
@@ -221,6 +222,17 @@ bool chooseSitesDialog(GtkWindow* parent, StringList& sites) {
     }
     gtk_widget_destroy(d);
     g_object_unref(store);
+    if(ok) {
+        // Newly picked sites that only work with an account: ask for it now, like the Android app
+        for(auto& url : sites) {
+            if(contains(before, url)) continue;
+            auto s = app().profile->site(url);
+            if(!s || !s->needsLoginSetup()) continue;
+            if(confirm(parent, s->name() + " needs an account",
+                       s->name() + " only shows results to signed-in users. Sign in now? You can also do it later in its site settings."))
+                siteSettingsDialog(parent, s.get(), "Login");
+        }
+    }
     return ok;
 }
 
