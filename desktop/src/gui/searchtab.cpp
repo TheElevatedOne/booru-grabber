@@ -224,6 +224,9 @@ void SearchTab::build() {
         return false;
     });
     // Not expanding: in GTK 4 that would stretch the tab over the whole tab bar
+    // Centred next to the taller close button (GTK 3's event box did that by itself)
+    gtk_widget_set_valign(evbox, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(close, GTK_ALIGN_CENTER);
     gtk_box_pack_start(GTK_BOX(m_tabLabel), evbox, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(m_tabLabel), close, FALSE, FALSE, 0);
     gtk_widget_show_all(m_tabLabel);
