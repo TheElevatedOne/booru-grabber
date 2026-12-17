@@ -974,6 +974,7 @@ void DownloadQueue::resetGroup(size_t index) {
     if(index >= m_groups.size()) return;
     Group& g = m_groups[index];
     g.status = Group::Status::Pending;
+    g.held = false;
     g.query->progressVal = 0;
     g.query->progressFinished = false;
     g.downloaded = g.errors = g.ignored = g.alreadyExists = g.notFound = g.processed = 0;
@@ -1003,6 +1004,8 @@ bool DownloadQueue::load(const std::string& p) {
             group.total = q.total;
             group.processed = q.progressVal;
             if(q.progressFinished) group.status = Group::Status::Done;
+            group.held = g.value("held", false);
+            if(group.held && group.status != Group::Status::Done) group.status = Group::Status::Paused;
             m_groups.push_back(group);
         }
     }
@@ -1021,7 +1024,11 @@ bool DownloadQueue::load(const std::string& p) {
 
 bool DownloadQueue::save(const std::string& p) const {
     nlohmann::json batchs = nlohmann::json::array(), uniques = nlohmann::json::array();
-    for(auto& g : m_groups) batchs.push_back(g.query->toJson());
+    for(auto& g : m_groups) {
+        nlohmann::json j = g.query->toJson();
+        if(g.held) j["held"] = true;
+        batchs.push_back(j);
+    }
     for(auto& u : m_uniques)
         if(u.status != Unique::Status::Done) uniques.push_back(u.query.toJson());
     return writeFile(p.empty() ? defaultFile() : p, nlohmann::json{{"version", 3}, {"batchs", batchs}, {"uniques", uniques}}.dump(4));
@@ -1032,9 +1039,43 @@ void DownloadQueue::start() {
     if(m_running) return;
     m_running = true;
     for(auto& g : m_groups)
-        if(g.status == Group::Status::Paused || g.status == Group::Status::Failed) g.status = Group::Status::Pending;
+        if((g.status == Group::Status::Paused || g.status == Group::Status::Failed) && !g.held) g.status = Group::Status::Pending;
     changed.emit();
     runNext();
+}
+
+void DownloadQueue::pauseGroup(size_t index) {
+    if(index >= m_groups.size()) return;
+    Group& g = m_groups[index];
+    if(g.status == Group::Status::Done) return;
+    g.held = true;
+    g.status = Group::Status::Paused;
+    if((int)index == m_currentGroup) {
+        // Files already saved are found again ("already exists") when it resumes
+        if(m_batch) m_batch->abort();
+        m_batch.reset();
+        m_currentGroup = -1;
+        defer([this] { runNext(); });
+    }
+    save();
+    changed.emit();
+}
+
+void DownloadQueue::resumeGroup(size_t index) {
+    if(index >= m_groups.size()) return;
+    Group& g = m_groups[index];
+    g.held = false;
+    if(g.status == Group::Status::Done) return;
+    if(g.status != Group::Status::Running) g.status = Group::Status::Pending;
+    if(!m_running) {
+        startGroups({index});
+        return;
+    }
+    if(!m_only.empty() && std::find(m_only.begin(), m_only.end(), index) == m_only.end()) m_only.push_back(index);
+    // Nothing running right now (only paused batches were left): start it
+    if(!m_batch) defer([this] { runNext(); });
+    save();
+    changed.emit();
 }
 
 void DownloadQueue::startGroups(const std::vector<size_t>& indices) {

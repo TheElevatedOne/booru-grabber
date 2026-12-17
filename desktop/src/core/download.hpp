@@ -195,6 +195,7 @@ public:
         enum class Status { Pending, Running, Paused, Done, Failed } status = Status::Pending;
         int downloaded = 0, errors = 0, ignored = 0, alreadyExists = 0, notFound = 0;
         int processed = 0, total = 0;
+        bool held = false;  // paused on its own: the other batches go on, Start doesn't resume it
         std::string message;
     };
     struct Unique {
@@ -219,6 +220,9 @@ public:
     void start();
     void startGroups(const std::vector<size_t>& indices);
     void pause();
+    // One batch: pausing a running one stops it and the queue goes on with the next
+    void pauseGroup(size_t index);
+    void resumeGroup(size_t index);
     bool running() const { return m_running; }
     int currentGroup() const { return m_currentGroup; }
 

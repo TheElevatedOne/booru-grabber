@@ -111,6 +111,20 @@ DownloadsTab::DownloadsTab() {
         auto sel = selectedGroups();
         if(sel.empty()) return;
         buttonMenuItem(menu, "_Start", m_startBtn);
+        // One batch at a time: the others keep downloading
+        bool anyHeld = false, anyActive = false;
+        for(auto i : sel) {
+            auto& g = app().queue->groups()[i];
+            if(g.held) anyHeld = true;
+            else if(g.status != DownloadQueue::Group::Status::Done) anyActive = true;
+        }
+        if(anyActive) menuItem(menu, "_Pause this batch", [this, sel] {
+                for(auto i : sel) app().queue->pauseGroup(i);
+            });
+        if(anyHeld) menuItem(menu, "Resu_me this batch", [this, sel] {
+                for(auto i : sel)
+                    if(app().queue->groups()[i].held) app().queue->resumeGroup(i);
+            });
         if(sel.size() == 1) menuItem(menu, "_Edit…", [this, i = sel[0]] { editGroup(i); });
         buttonMenuItem(menu, "Rese_t", reset);
         buttonMenuItem(menu, "_Remove", remove);
