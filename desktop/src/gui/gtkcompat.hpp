@@ -8,6 +8,8 @@
 
 namespace bg::gui::compat {
 
+inline void updateSpacer(GtkBox* box);
+
 // End-packed children of a box sit after this expanding spacer (GTK 4 boxes only append)
 inline GtkWidget* boxSpacer(GtkBox* box) {
     auto* s = static_cast<GtkWidget*>(g_object_get_data(G_OBJECT(box), "bg-end-spacer"));
@@ -17,6 +19,7 @@ inline GtkWidget* boxSpacer(GtkBox* box) {
     gtk_widget_set_focusable(s, FALSE);
     gtk_box_append(box, s);
     g_object_set_data(G_OBJECT(box), "bg-end-spacer", s);
+    g_signal_connect(box, "map", G_CALLBACK(+[](GtkWidget* b, gpointer) { updateSpacer(GTK_BOX(b)); }), nullptr);
     return s;
 }
 
@@ -25,6 +28,23 @@ inline void setExpand(GtkBox* box, GtkWidget* w, bool expand) {
         gtk_widget_set_hexpand(w, expand);
     else
         gtk_widget_set_vexpand(w, expand);
+}
+
+// GTK 3's pack_end left the free space between the start and the end children only when none of them expanded: the
+// spacer takes it only then (otherwise GTK 4 would share it out, e.g. halving the sidebar's tag list). Checked again
+// when the box is shown, for children made to expand after they were packed.
+inline void updateSpacer(GtkBox* box) {  // NOLINT(readability-inconsistent-declaration-parameter-name)
+    auto* s = static_cast<GtkWidget*>(g_object_get_data(G_OBJECT(box), "bg-end-spacer"));
+    if(!s) return;
+    bool horizontal = gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_HORIZONTAL;
+    bool other = false;
+    for(GtkWidget* c = gtk_widget_get_first_child(GTK_WIDGET(box)); c && !other; c = gtk_widget_get_next_sibling(c))
+        if(c != s && gtk_widget_get_visible(c)) other = horizontal ? gtk_widget_compute_expand(c, GTK_ORIENTATION_HORIZONTAL)
+                                                                   : gtk_widget_compute_expand(c, GTK_ORIENTATION_VERTICAL);
+    if(horizontal)
+        gtk_widget_set_hexpand(s, !other);
+    else
+        gtk_widget_set_vexpand(s, !other);
 }
 
 inline void setMargins(GtkWidget* w, int m) {
@@ -47,6 +67,7 @@ inline void gtk_box_pack_start(GtkBox* box, GtkWidget* w, gboolean expand, gbool
     else
         gtk_box_append(box, w);
     if(expand) bg::gui::compat::setExpand(box, w, true);
+    bg::gui::compat::updateSpacer(box);
     if(padding) {
         if(gtk_orientable_get_orientation(GTK_ORIENTABLE(box)) == GTK_ORIENTATION_HORIZONTAL) {
             gtk_widget_set_margin_start(w, (int)padding);
@@ -61,9 +82,9 @@ inline void gtk_box_pack_start(GtkBox* box, GtkWidget* w, gboolean expand, gbool
 inline void gtk_box_pack_end(GtkBox* box, GtkWidget* w, gboolean expand, gboolean fill, guint padding) {
     (void)fill;
     GtkWidget* spacer = bg::gui::compat::boxSpacer(box);
-    bg::gui::compat::setExpand(box, spacer, true);
     gtk_box_insert_child_after(box, w, spacer);
     if(expand) bg::gui::compat::setExpand(box, w, true);
+    bg::gui::compat::updateSpacer(box);
     if(padding) bg::gui::compat::setMargins(w, (int)padding);
 }
 

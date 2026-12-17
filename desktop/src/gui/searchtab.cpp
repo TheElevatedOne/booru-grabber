@@ -223,7 +223,8 @@ void SearchTab::build() {
         }
         return false;
     });
-    gtk_box_pack_start(GTK_BOX(m_tabLabel), evbox, TRUE, TRUE, 0);
+    // Not expanding: in GTK 4 that would stretch the tab over the whole tab bar
+    gtk_box_pack_start(GTK_BOX(m_tabLabel), evbox, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(m_tabLabel), close, FALSE, FALSE, 0);
     gtk_widget_show_all(m_tabLabel);
     gtk_widget_show_all(m_root);
@@ -250,7 +251,7 @@ StringList SearchTab::postFilters() const { return split(entryText(m_postFilterE
 void SearchTab::setSites(const StringList& sites) {
     m_sites = sites;
     std::string text = sites.size() == 1 ? sites[0] : std::to_string(sites.size()) + " sites";
-    gtk_button_set_label(GTK_BUTTON(m_sitesButton), text.c_str());
+    setButtonText(m_sitesButton, text);
     gtk_widget_set_tooltip_text(m_sitesButton, join(sites, "\n").c_str());
 }
 

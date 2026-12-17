@@ -83,6 +83,10 @@ void onDraw(GtkWidget* area, std::function<void(cairo_t*, int width, int height)
 void addClass(GtkWidget* w, const char* cls);
 void removeClass(GtkWidget* w, const char* cls);
 GtkWidget* label(const std::string& text, float xalign = 0.0f, bool markup = false);
+// Changes a button's text, keeping its icon
+void setButtonText(GtkWidget* b, const std::string& text);
+// Hides a spin button's -/+ buttons
+void compactSpin(GtkWidget* s);
 GtkWidget* button(const std::string& text, const char* icon = nullptr, const std::string& tooltip = "");
 GtkWidget* iconButton(const char* icon, const std::string& tooltip);
 GtkWidget* hbox(int spacing = 6);

@@ -25,6 +25,10 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 - FurAffinity signs in with a user name and password through its website form in a hidden browser (Login → Website); its
   captcha shows in a small window only when it wants a click. A refused password isn't tried again until it is entered again,
   other failed sign-ins wait 30 minutes.
+- GTK 4 fixes: the Tags sidebar uses the full height again (it got only part of it and cut rows off), the search tab no
+  longer stretches over the tab bar, the Sites button keeps its icon, and desktop sizes replace GTK 4's touch sizes: number
+  fields without big -/+ buttons (mouse wheel and arrow keys still work), compact settings list and menu bar, classic
+  scrollbars that stay visible.
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.

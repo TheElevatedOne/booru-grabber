@@ -169,7 +169,7 @@ static GtkWidget* sitesButton(GtkWindow* parent, StringList* sites) {
         StringList chosen = *sites;
         if(chooseSitesDialog(parent, chosen)) {
             *sites = chosen;
-            gtk_button_set_label(GTK_BUTTON(b), chosen.empty() ? "Default sites" : join(chosen, ", ").c_str());
+            setButtonText(b, chosen.empty() ? "Default sites" : join(chosen, ", "));
         }
     });
     return b;

@@ -107,6 +107,19 @@ GtkWidget* label(const std::string& text, float xalign, bool markup) {
     return l;
 }
 
+void setButtonText(GtkWidget* b, const std::string& text) {
+    // An icon + label button keeps its icon (gtk_button_set_label would replace both)
+    GtkWidget* child = gtk_button_get_child(GTK_BUTTON(b));
+    if(child && GTK_IS_BOX(child)) {
+        for(GtkWidget* c = gtk_widget_get_first_child(child); c; c = gtk_widget_get_next_sibling(c))
+            if(GTK_IS_LABEL(c)) {
+                gtk_label_set_text_with_mnemonic(GTK_LABEL(c), text.c_str());
+                return;
+            }
+    }
+    gtk_button_set_label(GTK_BUTTON(b), text.c_str());
+}
+
 GtkWidget* button(const std::string& text, const char* icon, const std::string& tooltip) {
     GtkWidget* b = gtk_button_new();
     if(icon && !text.empty()) {
@@ -137,6 +150,8 @@ GtkWidget* vbox(int spacing) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, spac
 
 GtkWidget* scrolled(GtkWidget* child, bool hscroll) {
     GtkWidget* sw = gtk_scrolled_window_new();
+    // Classic scrollbars that stay visible, not GTK 4's thin ones that only show while scrolling
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(sw), FALSE);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), hscroll ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     if(child) gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), child);
     return sw;
@@ -322,9 +337,16 @@ std::vector<std::string> selectedColumnText(GtkWidget* view, int column) {
     return out;
 }
 
+void compactSpin(GtkWidget* s) {
+    // Desktop style: a number field without GTK 4's large -/+ buttons; the mouse wheel and the arrow keys still step it
+    for(GtkWidget* c = gtk_widget_get_first_child(s); c; c = gtk_widget_get_next_sibling(c))
+        if(GTK_IS_BUTTON(c)) gtk_widget_set_visible(c, FALSE);
+}
+
 GtkWidget* spin(double min, double max, double value, double step) {
     GtkWidget* s = gtk_spin_button_new_with_range(min, max, step);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), value);
+    compactSpin(s);
     return s;
 }
 

@@ -14,7 +14,18 @@ static const char* kCss = R"CSS(
 .bg list, .bg listview { background-color: @theme_base_color; }
 .bg menu, .bg-menu, .bg-menu menuitem { border-radius: 0; }
 .bg-menu, popover.bg-menu > contents { background-color: @theme_bg_color; border-radius: 0; padding: 2px; }
-.bg-menubar menubutton > button { border-radius: 0; padding: 2px 10px; }
+.bg-menubar menubutton > button { border-radius: 0; padding: 2px 8px; min-width: 0; min-height: 0; }
+.bg-menubar menubutton > button label { font-weight: normal; }
+/* Desktop sizes: GTK 4's defaults are made for touch */
+.bg stacksidebar row { padding: 4px 12px; min-height: 0; }
+.bg stacksidebar row label { padding: 0; }
+.bg button { min-height: 0; padding: 3px 8px; }
+.bg button.image-button { padding: 3px; }
+.bg entry, .bg spinbutton, .bg dropdown > button, .bg combobox button { min-height: 0; }
+.bg entry, .bg spinbutton > text { padding-top: 2px; padding-bottom: 2px; }
+.bg checkbutton { padding: 1px; min-height: 0; }
+.bg scrollbar slider { min-width: 8px; min-height: 8px; }
+.bg popover.menu modelbutton, .bg popover listview row { padding: 3px 8px; min-height: 0; }
 .bg-menubar menubutton arrow { min-width: 0; min-height: 0; -gtk-icon-source: none; }
 .bg-menuitem { padding: 3px 12px; min-height: 0; border-radius: 0; }
 .bg-menuitem:hover { background-color: mix(@theme_bg_color, @theme_fg_color, 0.10); }

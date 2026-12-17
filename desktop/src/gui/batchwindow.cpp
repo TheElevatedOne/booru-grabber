@@ -287,8 +287,8 @@ void BatchWindow::updateCounters() {
 
 void BatchWindow::updateButtons() {
     bool running = app().queue->running();
-    gtk_button_set_label(GTK_BUTTON(m_pause), running ? "Pause" : "Resume");
-    gtk_button_set_label(GTK_BUTTON(m_close), running ? "Cancel" : "Close");
+    setButtonText(m_pause, running ? "Pause" : "Resume");
+    setButtonText(m_close, running ? "Cancel" : "Close");
     if(running) gtk_label_set_text(GTK_LABEL(m_status), "Downloading images…");
 }
 
