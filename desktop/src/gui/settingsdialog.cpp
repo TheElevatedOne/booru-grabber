@@ -329,10 +329,14 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     // Tag lists
     b.page(stack, "tags", "Tag lists");
     b.header("Blacklist");
-    b.note("One rule per line; all filters of a line must match. Examples: \"guro\", \"rating:explicit comic\", \"-%artist%\", \"score:<0\".");
+    b.note("Images with any of these tags are hidden. Write one tag per line; several tags on one line hide only images that have all "
+           "of them. Filters work too: \"rating:explicit comic\", \"-%artist%\", \"score:<0\".");
     b.area(p->blacklist().toString(), "", 150, [p](const std::string& t) { p->setBlacklist(Blacklist(split(t, '\n', true))); });
+    b.boolean("Search/blacklistInSearch", "Leave blacklisted tags out of searches", true);
+    b.note("Adds -tag to searches on sites that support it, as many as the site's tag limit allows. Not used on sites without tags "
+           "(Kemono, coomer, pawchive, cum.st).");
     b.header("Ignored tags");
-    b.note("Ignored tags are treated as general tags in filenames.");
+    b.note("Tags that filenames treat as ordinary tags, not as an artist, character or series. One per line.");
     b.area(join(p->ignored(), "\n"), "", 80, [p](const std::string& t) {
         StringList l;
         for(auto& x : split(t, '\n', true))
@@ -340,7 +344,7 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
         p->setIgnored(l);
     });
     b.header("Removed tags");
-    b.note("Removed from the tag tokens of filenames. Wildcards (*) allowed.");
+    b.note("Tags never written into filenames or tag files. * matches anything, e.g. *_request");
     b.area(s.get("ignoredtags"), "", 80, [p](const std::string& t) { p->setRemovedTags(t); });
 
     // Colours

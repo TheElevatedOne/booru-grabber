@@ -62,6 +62,8 @@ class Page(
     var query = query
         private set
     val errors = ArrayList<String>()
+    /** "-tag" exclusions added to the site request only */
+    private var searchExclusions: List<String> = emptyList()
     private val pageApis = ArrayList<PageApi>()
     private var current = 0
     private var htmlApi = -1
@@ -82,12 +84,12 @@ class Page(
                 tags = tags.map { it.replace('_', ' ').trim() }.filter { it.isNotEmpty() }.toMutableList()
             } else if (!isLink && !query.download && profile.settings.getBool("Search/blacklistInSearch", true)) {
                 // Blacklisted tags (one per line) are left out by the site itself, as many as its tag limit allows;
-                // the rest are still hidden from the results here
+                // the rest are still hidden from the results here. Only the request gets them: the images' search
+                // (%search% in filenames) stays what was typed
                 val room = (site.searchTagLimit - tags.size).coerceAtLeast(0)
-                val exclude = profile.blacklist.value.lines()
+                searchExclusions = profile.blacklist.value.lines()
                     .filter { l -> ' ' !in l && '*' !in l && !l.startsWith("-") && l.isNotBlank() && "-$l" !in tags }
-                    .take(room)
-                tags.addAll(exclude.map { "-$it" })
+                    .take(room).map { "-$it" }
             }
             this.query = query.copy(tags = tags)
         }
@@ -209,7 +211,7 @@ class Page(
                         val g = query.gallery!!
                         api.galleryUrl(g.id.toString(), g.md5, g.identity(), page, limit, info)
                     }
-                    else -> api.pageUrl(query.tags.joinToString(" "), page, limit, last, info)
+                    else -> api.pageUrl((query.tags + searchExclusions).joinToString(" "), page, limit, last, info)
                 }
                 if (fixedUrl.isNotEmpty()) ret = ret.copy(error = "", url = fixedUrl)
                 if (ret.error.isNotEmpty()) errors.add(ret.error)

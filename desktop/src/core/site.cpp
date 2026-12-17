@@ -3,6 +3,8 @@
 #include <libsoup/soup.h>
 
 #include <algorithm>
+#include <map>
+#include <set>
 
 #include "config.hpp"
 #include "core/browsersession.hpp"
@@ -977,6 +979,21 @@ void Site::loadTagTypes(std::function<void(bool)> done) {
         self->tagDatabase().save();
         done(true);
     });
+}
+
+bool Site::tagless() const {
+    static const std::set<std::string> sources{"Kemono", "Cum.st"};
+    return m_source && sources.count(m_source->diskName());
+}
+
+int Site::searchTagLimit() const {
+    // Engines whose searches take "-tag" exclusions
+    static const std::map<std::string, int> limits{
+        {"Danbooru (2.0)", 2}, {"Danbooru", 2},      {"Moebooru", 6}, {"Gelbooru (0.2)", 20}, {"Rule34.us Gelbooru", 20},
+        {"E621", 40},           {"Sankaku", 4},       {"Shimmie", 3},  {"Szurubooru", 20},
+    };
+    auto it = m_source ? limits.find(m_source->diskName()) : limits.end();
+    return (int)settings().getInt("search/tagLimit", it != limits.end() ? it->second : 0);
 }
 
 }  // namespace bg

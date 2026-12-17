@@ -257,6 +257,15 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     GtkWidget* ssl = gtk_check_button_new_with_label("Use HTTPS");
     setToggleActive(ssl, s.getBool("ssl", false));
     gtk_grid_attach(GTK_GRID(general), ssl, 1, r++, 1, 1);
+    // Sites without tags (Kemono-style): underscores of a tag search become spaces
+    GtkWidget* words = nullptr;
+    if(site->tagless()) {
+        words = gtk_check_button_new_with_label("Search words, not tags");
+        gtk_widget_set_tooltip_text(words, "Underscores in the search become spaces here (loona_helluva_boss → loona helluva boss), since this "
+                                           "site searches post text, not tags");
+        setToggleActive(words, s.getBool("search/underscoresToSpaces", true));
+        gtk_grid_attach(GTK_GRID(general), words, 1, r++, 1, 1);
+    }
     StringList refIds{"none", "host", "page", "image", "details"}, refLabels{"None", "Site root", "Search page", "Image itself", "Image page"};
     GtkWidget* referer = combo(refIds, refLabels, s.get("referer", "none"));
     gridRow(general, r++, "Referer for pages", referer);
@@ -462,6 +471,7 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     auto save = [&] {
         s.setWithDefault("name", entryText(name), site->url());
         s.setBool("ssl", toggleActive(ssl));
+        if(words) s.setBool("search/underscoresToSpaces", toggleActive(words));
         s.setWithDefault("referer", comboId(referer), "none");
         s.setWithDefault("referer_preview", comboId(refPreview), "page");
         s.setWithDefault("referer_image", comboId(refImage), "details");

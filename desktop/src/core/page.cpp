@@ -53,6 +53,31 @@ Page::Page(Profile* profile, std::shared_ptr<Site> site, const std::vector<Site*
             if(!contains(m_query.tags, t)) m_query.tags.push_back(t);
         for(auto& t : split(m_site->setting("removed_tags"), ' ', true)) removeAll(m_query.tags, t);
     }
+    if(!m_query.gallery && m_query.endpoint.empty()) {
+        bool isLink = m_query.tags.size() == 1 && isUrl(m_query.tags[0]);
+        if(!isLink && m_site->tagless() && m_site->settings().getBool("search/underscoresToSpaces", true)) {
+            // Sites without tags search their text: "loona_helluva_boss" only matches as "loona helluva boss"
+            StringList words;
+            for(auto t : m_query.tags) {
+                std::replace(t.begin(), t.end(), '_', ' ');
+                t = trim(t);
+                if(!t.empty()) words.push_back(t);
+            }
+            m_query.tags = words;
+        } else if(!isLink && !m_query.download && profile->settings().getBool("Search/blacklistInSearch", true)) {
+            // Blacklisted tags (one per line) are left out by the site itself, as many as its tag limit allows; the
+            // rest are still hidden from the results here. Only the request gets them: the images' search (%search%
+            // in filenames) stays what was typed
+            int room = std::max(0, m_site->searchTagLimit() - (int)m_query.tags.size());
+            for(auto& l : profile->blacklist().lines()) {
+                if((int)m_searchExclusions.size() >= room) break;
+                if(l.empty() || l.find(' ') != std::string::npos || l.find('*') != std::string::npos || l[0] == '-' ||
+                   contains(m_query.tags, "-" + l))
+                    continue;
+                m_searchExclusions.push_back("-" + l);
+            }
+        }
+    }
     if(!m_query.tags.empty()) {
         // Normalize rating shortcuts
         StringList tags;
@@ -295,7 +320,10 @@ void PageApi::updateUrls() {
         } else if(m_query.gallery) {
             ret = m_api->galleryUrl(std::to_string(m_query.gallery->id()), m_query.gallery->md5(), m_query.gallery->identity(), m_page, m_limit, info);
         } else {
-            ret = m_api->pageUrl(join(m_query.tags, " "), m_page, m_limit, m_last, info);
+            StringList request = m_query.tags;
+            if(m_parent)
+                for(auto& e : m_parent->searchExclusions()) request.push_back(e);
+            ret = m_api->pageUrl(join(request, " "), m_page, m_limit, m_last, info);
         }
         // A next/previous page URL given by the source replaces the computed one, keeping its headers
         if(!m_url.empty()) {

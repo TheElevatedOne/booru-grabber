@@ -52,6 +52,10 @@ public:
     const std::string& name() const { return m_name; }
     std::string type() const { return m_source->name(); }
     std::string baseUrl() const;
+    // Kemono-style archives search post text, not tags
+    bool tagless() const;
+    // How many tags a search may have in all (0: no blacklist exclusions added); the lowest limits for guests
+    int searchTagLimit() const;
     std::string host() const;
     const std::string& userAgent() const { return m_userAgent; }
     Source* source() const { return m_source; }

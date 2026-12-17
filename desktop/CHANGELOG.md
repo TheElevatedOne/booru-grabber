@@ -9,6 +9,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 
 - A folder for each search (**Settings → Saving**, on by default): files go to a folder named after the search's first 5 tags inside the download folder, unless the Destination field is filled in. "Get all" over several sites skips the sites that found nothing.
 - Sites that moved (chan.sankakucomplex.com, hijiribe/sonohara.donmai.us, api.rule34.xxx) keep their settings, sign-in and place in the picked sites under the new address.
+- Blacklisted tags (one per line) are left out by the sites themselves with `-tag`, as many as each site's tag limit allows
+  (**Settings → Tag lists**). Kemono, coomer, pawchive and cum.st search words: underscores become spaces there (switch in
+  the site's settings).
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.

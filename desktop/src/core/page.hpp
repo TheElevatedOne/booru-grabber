@@ -48,6 +48,7 @@ public:
     std::shared_ptr<Site> sitePtr() const { return m_site; }
     const SearchQuery& query() const { return m_query; }
     const StringList& search() const { return m_search; }
+    const StringList& searchExclusions() const { return m_searchExclusions; }
     int page() const { return m_page; }
     int imagesPerPage() const { return m_limit; }
     const StringList& errors() const { return m_errors; }
@@ -76,6 +77,7 @@ private:
     std::shared_ptr<Site> m_site;
     SearchQuery m_query;
     StringList m_search, m_errors;
+    StringList m_searchExclusions;  // "-tag" exclusions added to the site request only
     int m_page, m_limit;
     std::vector<std::unique_ptr<PageApi>> m_apis;
     int m_current = 0;
