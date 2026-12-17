@@ -403,12 +403,28 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     b.boolean("Save/ConvertUgoira", "Convert ugoira archives to animations", false);
     b.choice("Save/ConvertUgoiraFormat", "Format", "gif", {"gif", "webm", "mp4", "webp", "apng"}, {"GIF", "WebM", "MP4", "WebP", "APNG"});
     b.boolean("Save/ConvertUgoiraDeleteOriginal", "Delete the archive after converting", false);
+    b.header("Images (ImageMagick)");
+    {
+        StringList ids{"", "jpg", "png", "webp"}, labels{"Keep", "JPEG", "PNG", "WebP"};
+        for(auto& [ext, name] : std::vector<std::pair<std::string, std::string>>{{"WEBP", "WebP"}, {"PNG", "PNG"}, {"AVIF", "AVIF"}}) {
+            StringList i, l;
+            for(size_t k = 0; k < ids.size(); k++)
+                if(toUpper(ids[k]) != ext) {
+                    i.push_back(ids[k]);
+                    l.push_back(labels[k]);
+                }
+            b.choice("Save/ImageConversion/" + ext + "/to", "Convert " + name + " images to", "", i, l);
+        }
+    }
+    b.integer("Save/ImageConversionQuality", "Quality of converted images", 92, 1, 100);
     b.header("Resizing");
     b.boolean("ImageSize/maxWidthEnabled", "Limit the width", false);
     b.integer("ImageSize/maxWidth", "Maximum width", 1000, 1, 100000);
     b.boolean("ImageSize/maxHeightEnabled", "Limit the height", false);
     b.integer("ImageSize/maxHeight", "Maximum height", 1000, 1, 100000);
     b.header("Metadata (exiftool)");
+    b.boolean("Save/Metadata", "Write tags into images", false,
+              "JPEG, PNG and WebP files get their tags, artists, series and links in their EXIF fields");
     b.note("One \"Tag=value\" per line, values use filename tokens, e.g. \"XMP:Subject=%all:separator=;%\".");
     std::string meta;
     for(auto& item : s.readArray("Save/MetadataExiftool")) meta += item["key"] + "=" + item["value"] + "\n";

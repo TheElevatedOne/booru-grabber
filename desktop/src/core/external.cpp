@@ -184,12 +184,18 @@ std::string ffmpegConvertUgoira(const std::string& file, const std::vector<std::
     return result;
 }
 
-std::string imageMagickConvert(const std::string& file, const std::string& ext, bool overwrite, bool deleteOriginal, int timeoutMs) {
+std::string imageMagickConvert(const std::string& file, const std::string& ext, bool overwrite, bool deleteOriginal, int timeoutMs, int quality) {
     std::string dest = setExtension(file, ext);
     if(dest == file) return file;
     if(fileExists(dest) && !overwrite) return file;
     std::string program = available("magick") ? "magick" : "convert";
-    auto r = run({program, file, dest}, timeoutMs);
+    std::vector<std::string> args{program, file};
+    if(quality > 0 && quality <= 100) {
+        args.push_back("-quality");
+        args.push_back(std::to_string(quality));
+    }
+    args.push_back(dest);
+    auto r = run(args, timeoutMs);
     if(!r.ok()) {
         log("ImageMagick conversion of `" + file + "` failed: " + trim(r.err), LogLevel::Error);
         return file;

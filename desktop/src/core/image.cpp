@@ -1021,7 +1021,8 @@ std::string Image::postSaving(std::string path, SizeType sz, bool addMd5, bool s
         bool overwrite = s.getBool("Save/ImageConversionOverwrite", true);
         int timeout = (int)s.getInt("Save/ImageConversionTimeout", 30000);
         path = backend == "FFmpeg" ? external::ffmpegConvert(path, target, overwrite, true, timeout)
-                                   : external::imageMagickConvert(path, target, overwrite, true, timeout);
+                                   : external::imageMagickConvert(path, target, overwrite, true, timeout,
+                                                                  (int)s.getInt("Save/ImageConversionQuality", 92));
         ext = getExtension(path);
     }
 
@@ -1035,9 +1036,29 @@ std::string Image::postSaving(std::string path, SizeType sz, bool addMd5, bool s
 
     // Metadata through exiftool
     StringList exts = split(s.get("Save/MetadataExiftoolExtensions", "jpg jpeg png gif mp4"), ' ', true);
-    if(exts.empty() || contains(exts, ext)) {
+    bool extOk = exts.empty() || contains(exts, ext);
+    bool tagsMeta = s.getBool("Save/Metadata", false) && contains(StringList{"jpg", "jpeg", "png", "webp"}, ext);
+    if(extOk || tagsMeta) {
         std::vector<std::pair<std::string, std::string>> metadata;
-        for(auto& item : s.readArray("Save/MetadataExiftool")) {
+        // "Write tags into images": the same fields as the Android app (all tags, artists, series, page and source links)
+        if(tagsMeta) {
+            auto of = [&](const std::string& type) {
+                StringList out;
+                for(auto& t : m_tags)
+                    if(type.empty() || t.type().name() == type) out.push_back(t.text());
+                return join(out, ", ");
+            };
+            if(!of("").empty()) metadata.emplace_back("EXIF:ImageDescription", of(""));
+            if(!of("artist").empty()) metadata.emplace_back("EXIF:Artist", of("artist"));
+            if(!of("copyright").empty()) metadata.emplace_back("EXIF:Copyright", of("copyright"));
+            StringList links;
+            for(auto& l : StringList{m_pageUrl})
+                if(!l.empty()) links.push_back(l);
+            for(auto& l : m_sources)
+                if(!l.empty() && !contains(links, l)) links.push_back(l);
+            if(!links.empty()) metadata.emplace_back("EXIF:UserComment", join(links, " "));
+        }
+        for(auto& item : extOk ? s.readArray("Save/MetadataExiftool") : std::vector<StringMap>{}) {
             StringList values = Filename(item["value"]).path(tokens(), &s, "", 0, Filename::Complex);
             if(!values.empty() && !item["key"].empty()) metadata.emplace_back(item["key"], values[0]);
         }

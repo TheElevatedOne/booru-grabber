@@ -12,6 +12,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 - Blacklisted tags (one per line) are left out by the sites themselves with `-tag`, as many as each site's tag limit allows
   (**Settings → Tag lists**). Kemono, coomer, pawchive and cum.st search words: underscores become spaces there (switch in
   the site's settings).
+- **Settings → Conversion**: WebP, PNG and AVIF images can be converted to JPEG, PNG or WebP with a quality setting, and
+  "Write tags into images" puts the tags, artists, series and links into the EXIF fields (needs exiftool), like the Android app.
+- Pause and resume a single batch from the Downloads tab's right-click menu; the other batches keep downloading.
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.
