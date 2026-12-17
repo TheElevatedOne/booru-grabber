@@ -806,7 +806,7 @@ bool Filename::isValid(const Settings* settings, std::string* message, const Str
         if(!found) return fail("The %" + m.groups[1] + "% token does not exist and will not be replaced.");
     }
     if(toks.count("num") && settings) {
-        long long simultaneous = std::clamp(settings->getInt("Save/simultaneous", 1), 1LL, 10LL);
+        long long simultaneous = std::clamp(settings->getInt("Save/simultaneous", 4), 1LL, 16LL);
         if(simultaneous > 1) return fail("The %num% token does not play well with simultaneous downloads. Download images one at a time instead.");
     }
     if(!toks.count("md5") && !toks.count("website") && !toks.count("websitename") && !toks.count("count") && toks.count("id")) {

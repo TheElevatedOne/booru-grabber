@@ -15,6 +15,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 - **Settings → Conversion**: WebP, PNG and AVIF images can be converted to JPEG, PNG or WebP with a quality setting, and
   "Write tags into images" puts the tags, artists, series and links into the EXIF fields (needs exiftool), like the Android app.
 - Pause and resume a single batch from the Downloads tab's right-click menu; the other batches keep downloading.
+- **Settings → Saving → Speed limits**: connections and seconds between requests for every site; FurAffinity, Pixiv, Sankaku,
+  E-Hentai, Nijie, Kemono, DeviantArt and Newgrounds use slower recommended values, and a site's own values are only kept when
+  they differ. Up to 16 images download at once (default 4), as in the Android app.
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.

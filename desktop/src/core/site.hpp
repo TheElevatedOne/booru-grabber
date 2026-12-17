@@ -56,6 +56,13 @@ public:
     bool tagless() const;
     // How many tags a search may have in all (0: no blacklist exclusions added); the lowest limits for guests
     int searchTagLimit() const;
+    // A download limit ("simultaneous", "throttle_page"…): the site's own setting or defaults.ini, else the value
+    // recommended for its source (sites that block fast clients), else the global one from Settings → Saving
+    double downloadSetting(const std::string& key) const;
+    // The value used when the site has none of its own
+    double inheritedDownloadSetting(const std::string& key) const;
+    void applyThrottling();
+    static const std::map<std::string, double>& globalDownloadDefaults();
     std::string host() const;
     const std::string& userAgent() const { return m_userAgent; }
     Source* source() const { return m_source; }

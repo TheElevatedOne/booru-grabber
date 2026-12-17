@@ -449,21 +449,26 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     gtk_box_pack_start(GTK_BOX(importBox), importRow, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(importBox), importResult, FALSE, FALSE, 0);
     gridRow(net, 2, "Browser session", importBox, "Use the cookies of a browser where you signed in or passed the site's check");
-    GtkWidget* simultaneous = spin(1, 50, (double)s.getInt("download/simultaneous", 10));
-    gridRow(net, 3, "Simultaneous requests", simultaneous);
+    // Download limits: the site's own value, else the one recommended for its source, else Settings → Saving. A value
+    // equal to the inherited one is not stored, so later changes of the defaults still apply
     struct Throttle {
         const char* key;
         const char* label;
-        double def;
-    } throttles[] = {{"download/throttle_page", "Seconds between pages", 1}, {"download/throttle_image", "Seconds between images", 1},
-                     {"download/throttle_thumbnail", "Seconds between thumbnails", 0}, {"download/throttle_details", "Seconds between details", 1},
-                     {"download/throttle_retry", "Seconds before retrying", 60}};
+    } throttles[] = {{"simultaneous", "Connections"},
+                     {"throttle_page", "Seconds between pages"},
+                     {"throttle_image", "Seconds between images"},
+                     {"throttle_thumbnail", "Seconds between thumbnails"},
+                     {"throttle_details", "Seconds between image pages"},
+                     {"throttle_retry", "Seconds before retrying after a block"}};
     std::vector<GtkWidget*> throttleSpins;
-    int row = 4;
+    int row = 3;
     for(auto& t : throttles) {
-        GtkWidget* sp = spin(0, 3600, s.getDouble(t.key, t.def), 0.5);
-        gtk_spin_button_set_digits(GTK_SPIN_BUTTON(sp), 1);
-        gridRow(net, row++, t.label, sp);
+        bool count = std::string(t.key) == "simultaneous";
+        GtkWidget* sp = count ? spin(1, 50, site->downloadSetting(t.key)) : spin(0, 3600, site->downloadSetting(t.key), 0.5);
+        if(!count) gtk_spin_button_set_digits(GTK_SPIN_BUTTON(sp), 1);
+        char inherited[64];
+        g_snprintf(inherited, sizeof inherited, "%g", site->inheritedDownloadSetting(t.key));
+        gridRow(net, row++, t.label, sp, std::string("Default for this site: ") + inherited);
         throttleSpins.push_back(sp);
     }
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), net, label("Network"));
@@ -497,8 +502,14 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
             s.remove("cookies");
         else
             s.setList("cookies", cookies);
-        s.setInt("download/simultaneous", gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(simultaneous)));
-        for(size_t i = 0; i < throttleSpins.size(); i++) s.setDouble(throttles[i].key, gtk_spin_button_get_value(GTK_SPIN_BUTTON(throttleSpins[i])));
+        for(size_t i = 0; i < throttleSpins.size(); i++) {
+            double v = gtk_spin_button_get_value(GTK_SPIN_BUTTON(throttleSpins[i]));
+            std::string key = std::string("download/") + throttles[i].key;
+            if(std::abs(v - site->inheritedDownloadSetting(throttles[i].key)) < 0.001)
+                s.remove(key);
+            else
+                s.setDouble(key, v);
+        }
         s.sync();
         site->loadConfig();
     };

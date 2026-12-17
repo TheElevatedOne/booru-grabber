@@ -54,6 +54,13 @@ struct Builder {
         savers.push_back([this, sp, key] { s.setInt(key, gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(sp))); });
         return sp;
     }
+    GtkWidget* decimal(const std::string& key, const std::string& text, double def, double min, double max, const std::string& tip = "") {
+        GtkWidget* sp = spin(min, max, s.getDouble(key, def), 0.5);
+        gtk_spin_button_set_digits(GTK_SPIN_BUTTON(sp), 1);
+        gridRow(grid, row++, text, sp, tip);
+        savers.push_back([this, sp, key] { s.setDouble(key, gtk_spin_button_get_value(GTK_SPIN_BUTTON(sp))); });
+        return sp;
+    }
     GtkWidget* text(const std::string& key, const std::string& label, const std::string& def, const std::string& tip = "", bool password = false) {
         GtkWidget* e = entry(s.get(key, def));
         if(password) gtk_entry_set_visibility(GTK_ENTRY(e), FALSE);
@@ -221,7 +228,20 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     b.text("Save/skipExtensions", "Also skip these extensions", "", "Extensions separated by spaces or commas, e.g. \"bmp tiff\"");
     b.header("Downloading");
     b.integer("Save/networkRetries", "Retries after a network error", 3, 0, 20, "Timeouts, dropped connections and server errors (HTTP 5xx) are tried again after 5, 10, 15... seconds");
-    b.integer("Save/simultaneous", "Simultaneous downloads", 1, 1, 10);
+    b.integer("Save/simultaneous", "Images downloaded at once", 4, 1, 16, "In total, over all sites");
+    b.header("Speed limits");
+    b.note("Defaults for every site. Sites known to block fast downloads (FurAffinity, Pixiv, Sankaku, E-Hentai, Nijie, Kemono, DeviantArt, "
+           "Newgrounds) use slower recommended values, and each site can be changed in Sites → Site settings → Network.");
+    {
+        auto& d = Site::globalDownloadDefaults();
+        b.integer("Download/simultaneous", "Connections per site", (long long)d.at("simultaneous"), 1, 50);
+        b.decimal("Download/throttle_page", "Seconds between result pages", d.at("throttle_page"), 0, 3600);
+        b.decimal("Download/throttle_image", "Seconds between images", d.at("throttle_image"), 0, 3600);
+        b.decimal("Download/throttle_details", "Seconds between image pages", d.at("throttle_details"), 0, 3600);
+        b.decimal("Download/throttle_thumbnail", "Seconds between thumbnails", d.at("throttle_thumbnail"), 0, 3600);
+        b.decimal("Download/throttle_retry", "Seconds before retrying after a block (HTTP 429)", d.at("throttle_retry"), 0, 3600);
+    }
+    b.header("Files");
     b.boolean("Save/keepDate", "Set the file date to the upload date", true);
     b.boolean("Save/headerDetection", "Fix wrong extensions from the file contents", true);
     b.choice("Save/multiple_files", "When a filename gives several paths", "copy", {"copy", "link"}, {"Copy the file", "Create symbolic links"});
@@ -460,6 +480,7 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     if(!startPage.empty()) gtk_stack_set_visible_child_name(GTK_STACK(stack), startPage.c_str());
     if(runDialog(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
         for(auto& f : b.savers) f();
+        for(auto& [url, site] : p->sites()) site->applyThrottling();
         s.sync();
         net::Session::instance().applySettings(s);
         for(auto& [_, site] : p->sites()) site->loadConfig();

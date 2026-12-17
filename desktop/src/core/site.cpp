@@ -636,12 +636,7 @@ void Site::loadConfig() {
     m_tagDatabase->open();
 
     // Throttling
-    m_scheduler.setMaxConcurrency((int)m_settings->getInt("download/simultaneous", 10));
-    m_scheduler.setInterval((int)QueryType::List, (int)(m_settings->getDouble("download/throttle_page", 1) * 1000));
-    m_scheduler.setInterval((int)QueryType::Img, (int)(m_settings->getDouble("download/throttle_image", 1) * 1000));
-    m_scheduler.setInterval((int)QueryType::Thumbnail, (int)(m_settings->getDouble("download/throttle_thumbnail", 0) * 1000));
-    m_scheduler.setInterval((int)QueryType::Details, (int)(m_settings->getDouble("download/throttle_details", 1) * 1000));
-    m_scheduler.setInterval((int)QueryType::Retry, (int)(m_settings->getDouble("download/throttle_retry", 60) * 1000));
+    applyThrottling();
 
     // User-Agent
     m_userAgent = m_settings->get("Headers/User-Agent");
@@ -979,6 +974,59 @@ void Site::loadTagTypes(std::function<void(bool)> done) {
         self->tagDatabase().save();
         done(true);
     });
+}
+
+const std::map<std::string, double>& Site::globalDownloadDefaults() {
+    static const std::map<std::string, double> defaults{{"simultaneous", 4},     {"throttle_page", 1},    {"throttle_image", 0.5},
+                                                        {"throttle_thumbnail", 0}, {"throttle_details", 1}, {"throttle_retry", 60}};
+    return defaults;
+}
+
+// Sources known to block fast clients (the same values as the Android app)
+static const std::map<std::string, std::map<std::string, double>>& recommendedDownloadSettings() {
+    static const std::map<std::string, std::map<std::string, double>> r{
+        {"FurAffinity", {{"simultaneous", 1}, {"throttle_page", 3}, {"throttle_details", 2}, {"throttle_image", 2}, {"throttle_retry", 120}}},
+        {"Pixiv", {{"simultaneous", 2}, {"throttle_page", 2}, {"throttle_details", 2}, {"throttle_image", 1}, {"throttle_retry", 120}}},
+        {"Sankaku", {{"simultaneous", 2}, {"throttle_page", 2}, {"throttle_details", 2}, {"throttle_image", 1}}},
+        {"E-Hentai", {{"simultaneous", 2}, {"throttle_page", 2}, {"throttle_details", 2}, {"throttle_image", 1}, {"throttle_retry", 120}}},
+        {"Nijie", {{"simultaneous", 1}, {"throttle_page", 2}, {"throttle_details", 2}, {"throttle_image", 1.5}}},
+        {"Kemono", {{"simultaneous", 2}, {"throttle_page", 1.5}, {"throttle_image", 1.5}}},
+        {"DeviantArt", {{"simultaneous", 2}, {"throttle_page", 2}, {"throttle_details", 1.5}}},
+        {"Newgrounds Art", {{"simultaneous", 2}, {"throttle_page", 2}, {"throttle_details", 1.5}}},
+    };
+    return r;
+}
+
+double Site::inheritedDownloadSetting(const std::string& key) const {
+    auto& rec = recommendedDownloadSettings();
+    for(const std::string& name : {m_source ? m_source->diskName() : std::string(), m_source ? m_source->name() : std::string()}) {
+        auto it = rec.find(name);
+        if(it == rec.end()) continue;
+        auto v = it->second.find(key);
+        if(v != it->second.end()) return v->second;
+    }
+    auto& g = globalDownloadDefaults();
+    auto d = g.find(key);
+    return m_profile->settings().getDouble("Download/" + key, d != g.end() ? d->second : 0);
+}
+
+double Site::downloadSetting(const std::string& key) const {
+    std::string own = trim(m_settings->get("download/" + key));
+    if(!own.empty()) {
+        char* end = nullptr;
+        double v = std::strtod(own.c_str(), &end);
+        if(end && *end == '\0') return v;
+    }
+    return inheritedDownloadSetting(key);
+}
+
+void Site::applyThrottling() {
+    m_scheduler.setMaxConcurrency(std::max(1, (int)downloadSetting("simultaneous")));
+    m_scheduler.setInterval((int)QueryType::List, (int)(downloadSetting("throttle_page") * 1000));
+    m_scheduler.setInterval((int)QueryType::Img, (int)(downloadSetting("throttle_image") * 1000));
+    m_scheduler.setInterval((int)QueryType::Thumbnail, (int)(downloadSetting("throttle_thumbnail") * 1000));
+    m_scheduler.setInterval((int)QueryType::Details, (int)(downloadSetting("throttle_details") * 1000));
+    m_scheduler.setInterval((int)QueryType::Retry, (int)(downloadSetting("throttle_retry") * 1000));
 }
 
 bool Site::tagless() const {

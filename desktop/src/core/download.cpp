@@ -787,7 +787,7 @@ void BatchDownloader::nextPack() {
 
 void BatchDownloader::startImages() {
     m_step = Step::ImageDownload;
-    int simultaneous = (int)std::clamp(m_profile->settings().getInt("Save/simultaneous", 1), 1LL, 10LL);
+    int simultaneous = (int)std::clamp(m_profile->settings().getInt("Save/simultaneous", 4), 1LL, 16LL);
     while(m_active < simultaneous && !m_pending.empty()) nextImage();
     if(m_active == 0 && m_pending.empty()) {
         if(m_packLoader && m_packLoader->hasNext())
