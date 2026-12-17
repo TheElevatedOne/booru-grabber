@@ -6,6 +6,8 @@ compile_commands.json
 node_modules/
 /sites/**/*.js
 !/sites/jest.config.js
+# Site models written in JavaScript (no model.ts) are sources, not tsc output
+!/sites/*/model.js
 # makepkg output
 /aur/*/src/
 /aur/*/pkg/
