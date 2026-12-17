@@ -1,4 +1,5 @@
 #include "gui/settingsdialog.hpp"
+#include "gui/loginbrowser.hpp"
 
 #include <tuple>
 
@@ -395,6 +396,12 @@ void settingsDialog(GtkWindow* parent, const std::string& startPage) {
     b.integer("Proxy/port", "Port", 8080, 1, 65535);
     b.text("Proxy/user", "User", "");
     b.text("Proxy/password", "Password", "", "", true);
+    if(loginBrowserAvailable()) {
+        b.header("Browser checks");
+        b.boolean("Network/solveChallenges", "Pass browser checks automatically", true,
+                  "Cloudflare and DDoS-Guard checks are passed in a hidden browser; a small window shows the check only when it wants a click");
+        b.integer("Network/challengeBackgroundSeconds", "Seconds before showing a check", 15, 1, 600);
+    }
 
     // Commands
     b.page(stack, "commands", "Commands");

@@ -17,5 +17,8 @@ bool loginBrowserAvailable();
 // Same as clicking "Use this session" (screenshot tests)
 void useLoginBrowserSession(GtkWindow* window);
 GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std::string& host, std::function<void(BrowserSession)> done);
+// Lets requests that hit a Cloudflare / DDoS-Guard check pass it: a hidden browser loads the site, and only when the
+// check wants a click a small window shows that page and closes by itself (Settings → Proxy → Browser checks)
+void installBrowserCheckSolver(std::function<GtkWindow*()> parent);
 
 }  // namespace bg::gui

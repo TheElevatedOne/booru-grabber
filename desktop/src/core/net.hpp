@@ -36,7 +36,14 @@ struct Response {
     std::string header(const std::string& name) const;
     bool ok() const { return code == Error::None; }
     bool isCloudflare() const;
+    // A Cloudflare / DDoS-Guard check page instead of what was asked for
+    bool isChallenge() const;
 };
+
+// Passes the browser check of url's site in a real browser (the GUI's WebKit); done(userAgent) with the browser's
+// User-Agent, which the clearance cookie belongs to, or "" when it wasn't passed
+using ChallengeSolver = std::function<void(const std::string& url, std::function<void(const std::string& userAgent)> done)>;
+void setChallengeSolver(ChallengeSolver solver);
 
 using Progress = std::function<void(int64_t received, int64_t total)>;
 using Callback = std::function<void(const Response&)>;
@@ -68,6 +75,8 @@ private:
     static void onRead(GObject* src, GAsyncResult* res, gpointer data);
     void readNext();
     void complete(Error code, const std::string& error);
+    void restart();
+    int m_challengeTries = 0;
 
     Request m_request;
     Callback m_callback;
@@ -97,12 +106,19 @@ public:
 
     // Unthrottled request
     std::shared_ptr<Reply> send(Request req, Callback cb);
+    // The User-Agent of a host whose browser check was passed: its clearance cookie only works with it
+    void setHostUserAgent(const std::string& host, const std::string& ua) { m_hostAgents[host] = ua; }
+    std::string hostUserAgent(const std::string& host) const {
+        auto it = m_hostAgents.find(host);
+        return it != m_hostAgents.end() ? it->second : std::string();
+    }
 
 private:
     Session() = default;
     SoupSession* m_session = nullptr;
     SoupCookieJar* m_jar = nullptr;
     SoupCache* m_cache = nullptr;
+    std::map<std::string, std::string> m_hostAgents;
 };
 
 class Scheduler {

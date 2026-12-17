@@ -17,6 +17,20 @@ bool Response::isCloudflare() const {
     return (status == 403 || status == 429 || status == 503) && contains(toLower(header("server")), "cloudflare");
 }
 
+bool Response::isChallenge() const {
+    if(status != 403 && status != 429 && status != 503) return false;
+    std::string server = toLower(header("server"));
+    return contains(toLower(header("content-type")), "html") &&
+           (contains(server, "cloudflare") || contains(server, "ddos-guard") || !header("cf-mitigated").empty());
+}
+
+static ChallengeSolver& challengeSolver() {
+    static ChallengeSolver solver;
+    return solver;
+}
+
+void setChallengeSolver(ChallengeSolver solver) { challengeSolver() = std::move(solver); }
+
 std::string encodeForm(const std::vector<std::pair<std::string, std::string>>& fields) {
     std::string out;
     for(auto& [k, v] : fields) {
@@ -49,6 +63,8 @@ void Reply::start() {
     }
     SoupMessageHeaders* h = soup_message_get_request_headers(m_msg);
     for(auto& [k, v] : m_request.headers) soup_message_headers_replace(h, k.c_str(), v.c_str());
+    std::string agent = Session::instance().hostUserAgent(urlHost(m_request.url));
+    if(!agent.empty()) soup_message_headers_replace(h, "User-Agent", agent.c_str());
     if(!m_request.body.empty() || m_request.method == "POST") {
         GBytes* b = g_bytes_new(m_request.body.data(), m_request.body.size());
         std::string ct = m_request.contentType.empty() ? "application/x-www-form-urlencoded" : m_request.contentType;
@@ -176,8 +192,49 @@ void Reply::onRead(GObject* src, GAsyncResult* res, gpointer data) {
     if(self->m_state == State::Running) self->readNext();
 }
 
+void Reply::restart() {
+    if(m_stream) g_object_unref(m_stream);
+    if(m_msg) g_object_unref(m_msg);
+    if(m_cancel) g_object_unref(m_cancel);
+    m_stream = nullptr;
+    m_msg = nullptr;
+    m_cancel = nullptr;
+    m_response = Response();
+    m_received = 0;
+    m_total = -1;
+    auto keep = m_self;
+    m_self.reset();
+    m_state = State::Pending;
+    start();
+}
+
 void Reply::complete(Error code, const std::string& error) {
     if(m_state != State::Running) return;
+    // A browser check: pass it in the browser once, then ask again with the browser's User-Agent and its cookies
+    // (twice: right after a first pass the site sometimes still refuses once)
+    if(m_challengeTries < 2 && challengeSolver() && m_response.isChallenge()) {
+        m_challengeTries++;
+        if(m_file) {
+            fclose(m_file);
+            m_file = nullptr;
+        }
+        std::string host = urlHost(m_request.url);
+        log("[" + host + "] The site shows a browser check (HTTP " + std::to_string(m_response.status) + "), passing it", LogLevel::Info);
+        challengeSolver()(m_request.url, [this, keep = m_self, code, error, host](const std::string& ua) {
+            if(m_state != State::Running) {  // aborted meanwhile
+                m_self.reset();
+                return;
+            }
+            if(ua.empty()) {
+                complete(code, error);
+                return;
+            }
+            Session::instance().setHostUserAgent(host, ua);
+            m_request.headers["User-Agent"] = ua;
+            restart();
+        });
+        return;
+    }
     m_state = State::Done;
     if(m_file) {
         fclose(m_file);

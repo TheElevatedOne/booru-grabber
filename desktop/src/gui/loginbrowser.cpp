@@ -4,6 +4,10 @@
 #include <webkit/webkit.h>
 
 #include <map>
+#include <vector>
+#include "core/net.hpp"
+#include "core/profile.hpp"
+#include "core/settings.hpp"
 
 #include "core/logger.hpp"
 #include "core/paths.hpp"
@@ -14,6 +18,7 @@ namespace bg::gui {
 
 #ifndef BG_HAVE_WEBKIT
 
+void installBrowserCheckSolver(std::function<GtkWindow*()>) {}
 bool loginBrowserAvailable() { return false; }
 void useLoginBrowserSession(GtkWindow*) {}
 GtkWindow* openLoginBrowser(GtkWindow*, const std::string&, const std::string&, std::function<void(BrowserSession)>) { return nullptr; }
@@ -136,6 +141,256 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
     g_object_set_data(G_OBJECT(w->window), "bg-login", w);
     gtk_widget_show_all(w->window);
     return GTK_WINDOW(w->window);
+}
+
+// ---- Browser checks ----------------------------------------------------------------------
+
+namespace {
+const char* kCheckJs = R"JS((function(){
+    if (document.readyState !== 'complete') return 'loading';
+    var t = (document.title || '').toLowerCase();
+    if (t.indexOf('just a moment') >= 0 || t.indexOf('attention required') >= 0 || t.indexOf('ddos-guard') >= 0 || t.indexOf('checking') >= 0 || t === '') return 'check';
+    if (window._cf_chl_opt || /cf_chl_opt|challenge-error-text|cf-turnstile-response|security verification|verifying you are human/i.test(document.documentElement.innerHTML)) return 'check';
+    if (document.querySelector('#challenge-form, #challenge-running, #challenge-stage, #cf-challenge-running, .cf-turnstile, #turnstile-wrapper, .ddg-captcha, #ddg-captcha')) return 'check';
+    return 'ok';
+})())JS";
+
+struct CheckJob {
+    std::string host, url, before;
+    WebKitWebView* view = nullptr;
+    GtkWidget* window = nullptr;
+    std::vector<std::function<void(const std::string&)>> waiting;
+    guint timer = 0;
+    gint64 started = 0, popupAt = 0, clearedAt = 0;
+    bool busy = false, done = false;
+};
+
+std::function<GtkWindow*()> g_checkParent;
+std::map<std::string, CheckJob*> g_checks;
+std::map<std::string, gint64> g_solvedAt, g_failedAt;
+
+std::string clearanceOf(GList* cookies) {
+    std::map<std::string, std::string> by;
+    for(GList* l = cookies; l; l = l->next) {
+        auto* c = static_cast<SoupCookie*>(l->data);
+        by[soup_cookie_get_name(c)] = soup_cookie_get_value(c);
+    }
+    for(const char* n : {"cf_clearance", "__ddg2_", "__ddg1_", "__ddgid_"})
+        if(by.count(n)) return by[n];
+    return "";
+}
+
+std::string browserUserAgent(WebKitWebView* view) { return webkit_settings_get_user_agent(webkit_web_view_get_settings(view)); }
+
+void takeCookies(GObject* src, GAsyncResult* res, gpointer p);
+
+void finishCheck(CheckJob* j, bool ok) {
+    if(j->done) return;
+    j->done = true;
+    if(j->timer) g_source_remove(j->timer);
+    j->timer = 0;
+    std::string ua = ok ? browserUserAgent(j->view) : "";
+    (ok ? g_solvedAt : g_failedAt)[j->host] = g_get_monotonic_time();
+    log("[" + j->host + "] Browser check " + (ok ? "passed" : "not passed; try again, or sign in through the site's settings"),
+        ok ? LogLevel::Info : LogLevel::Warning);
+    auto finish = [j, ua]() {
+        g_checks.erase(j->host);
+        auto waiting = std::move(j->waiting);
+        GtkWidget* window = j->window;
+        j->window = nullptr;
+        webkit_web_view_stop_loading(j->view);
+        if(window) gtk_window_destroy(GTK_WINDOW(window));
+        g_object_unref(j->view);
+        delete j;
+        for(auto& w : waiting) w(ua);
+    };
+    if(!ok) {
+        finish();
+        return;
+    }
+    // The clearance (and the site's other cookies) go to the program's own cookie jar, a moment later: the page may
+    // still be storing them when it stops looking like a check
+    auto* data = new std::pair<std::function<void()>, std::string>(finish, j->url);
+    g_timeout_add_once(1000, [](gpointer p) {
+        auto* d = static_cast<std::pair<std::function<void()>, std::string>*>(p);
+        auto* f = new std::function<void()>(std::move(d->first));
+        std::string url = d->second;
+        delete d;
+        WebKitCookieManager* cm = webkit_network_session_get_cookie_manager(session());
+        webkit_cookie_manager_get_cookies(cm, url.c_str(), nullptr, takeCookies, f);
+    }, data);
+}
+
+void takeCookies(GObject* src, GAsyncResult* res, gpointer p) {
+    auto* f = static_cast<std::function<void()>*>(p);
+    GList* list = webkit_cookie_manager_get_cookies_finish(WEBKIT_COOKIE_MANAGER(src), res, nullptr);
+    std::string names;
+    for(GList* l = list; l; l = l->next) {
+        names += std::string(names.empty() ? "" : ", ") + soup_cookie_get_name(static_cast<SoupCookie*>(l->data));
+        soup_cookie_jar_add_cookie(net::Session::instance().cookieJar(), soup_cookie_copy(static_cast<SoupCookie*>(l->data)));
+    }
+    log("Browser check cookies taken: " + (names.empty() ? std::string("none") : names), LogLevel::Debug);
+    g_list_free_full(list, (GDestroyNotify)soup_cookie_free);
+    (*f)();
+    delete f;
+}
+
+void failCheck(const std::string& host) {
+    auto it = g_checks.find(host);
+    if(it != g_checks.end()) finishCheck(it->second, false);
+}
+
+void showCheckWindow(CheckJob* j) {
+    GtkWindow* parent = g_checkParent ? g_checkParent() : nullptr;
+    j->window = gtk_window_new();
+    setWindowClass(j->window, "check");
+    gtk_window_set_title(GTK_WINDOW(j->window), ("Checking " + j->host).c_str());
+    if(parent) gtk_window_set_transient_for(GTK_WINDOW(j->window), parent);
+    gtk_window_set_default_size(GTK_WINDOW(j->window), 520, 640);
+    GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget* text = gtk_label_new("The site wants to make sure you are not a bot. Click the checkbox if there is one; this window closes by itself.");
+    gtk_label_set_wrap(GTK_LABEL(text), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(text), 0);
+    gtk_widget_set_margin_start(text, 8);
+    gtk_widget_set_margin_end(text, 8);
+    gtk_widget_set_margin_top(text, 8);
+    gtk_widget_set_vexpand(GTK_WIDGET(j->view), TRUE);
+    GtkWidget* cancel = gtk_button_new_with_mnemonic("_Cancel");
+    gtk_widget_set_halign(cancel, GTK_ALIGN_END);
+    gtk_widget_set_margin_end(cancel, 8);
+    gtk_widget_set_margin_bottom(cancel, 8);
+    gtk_box_append(GTK_BOX(box), text);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(j->view));
+    gtk_box_append(GTK_BOX(box), cancel);
+    gtk_window_set_child(GTK_WINDOW(j->window), box);
+    std::string host = j->host;
+    onClicked(cancel, [host] { failCheck(host); });
+    auto* h = new std::string(host);
+    g_signal_connect_data(j->window, "close-request", G_CALLBACK(+[](GtkWindow*, gpointer p) -> gboolean {
+        std::string host = *static_cast<std::string*>(p);
+        auto it = g_checks.find(host);
+        if(it != g_checks.end()) {
+            it->second->window = nullptr;  // closing by itself
+            finishCheck(it->second, false);
+        }
+        return FALSE;
+    }), h, [](gpointer p, GClosure*) { delete static_cast<std::string*>(p); }, (GConnectFlags)0);
+    gtk_window_present(GTK_WINDOW(j->window));
+}
+
+void onCheckState(GObject* src, GAsyncResult* res, gpointer p) {
+    auto* j = static_cast<CheckJob*>(p);
+    JSCValue* v = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(src), res, nullptr);
+    std::string state;
+    if(v) {
+        char* str = jsc_value_to_string(v);
+        state = str ? str : "";
+        g_free(str);
+        g_object_unref(v);
+    }
+    j->busy = false;
+    if(state == "ok" && !j->done) {
+        log("[" + j->host + "] The page is no longer a check page", LogLevel::Debug);
+        finishCheck(j, true);
+    }
+}
+
+void onCheckCookies(GObject* src, GAsyncResult* res, gpointer p) {
+    auto* j = static_cast<CheckJob*>(p);
+    GList* list = webkit_cookie_manager_get_cookies_finish(WEBKIT_COOKIE_MANAGER(src), res, nullptr);
+    std::string clearance = clearanceOf(list);
+    g_list_free_full(list, (GDestroyNotify)soup_cookie_free);
+    if(j->done) {
+        j->busy = false;
+        return;
+    }
+    // A new clearance cookie: passed once the page has moved on to the site (the cookie can arrive before the
+    // check is done with it), or a few seconds later
+    if(!clearance.empty() && clearance != j->before) {
+        if(!j->clearedAt) j->clearedAt = g_get_monotonic_time();
+        if(g_get_monotonic_time() - j->clearedAt > 5 * G_USEC_PER_SEC) {
+            j->busy = false;
+            finishCheck(j, true);
+            return;
+        }
+    }
+    // Some checks set no new cookie: the page simply stops being a check page
+    if(webkit_web_view_is_loading(j->view)) {
+        j->busy = false;
+        return;
+    }
+    webkit_web_view_evaluate_javascript(j->view, kCheckJs, -1, nullptr, nullptr, nullptr, onCheckState, j);
+}
+
+gboolean pollCheck(gpointer p) {
+    auto* j = static_cast<CheckJob*>(p);
+    if(j->done) return G_SOURCE_REMOVE;
+    if(j->busy) return G_SOURCE_CONTINUE;
+    gint64 now = g_get_monotonic_time();
+    Settings& s = app().profile->settings();
+    gint64 background = std::clamp(s.getInt("Network/challengeBackgroundSeconds", 15), 1LL, 600LL) * G_USEC_PER_SEC;
+    if(!j->window && now - j->started > background) {
+        log("[" + j->host + "] The browser check needs you; showing it", LogLevel::Info);
+        j->popupAt = now;
+        showCheckWindow(j);
+    }
+    if(j->window && now - j->popupAt > 180 * G_USEC_PER_SEC) {
+        j->timer = 0;
+        finishCheck(j, false);
+        return G_SOURCE_REMOVE;
+    }
+    j->busy = true;
+    webkit_cookie_manager_get_cookies(webkit_network_session_get_cookie_manager(session()), j->url.c_str(), nullptr, onCheckCookies, j);
+    return G_SOURCE_CONTINUE;
+}
+
+void onBeforeCookies(GObject* src, GAsyncResult* res, gpointer p) {
+    auto* j = static_cast<CheckJob*>(p);
+    GList* list = webkit_cookie_manager_get_cookies_finish(WEBKIT_COOKIE_MANAGER(src), res, nullptr);
+    j->before = clearanceOf(list);
+    g_list_free_full(list, (GDestroyNotify)soup_cookie_free);
+    j->busy = false;
+    webkit_web_view_load_uri(j->view, j->url.c_str());
+    j->timer = g_timeout_add(700, pollCheck, j);
+}
+
+void startCheck(const std::string& url, const std::string& host, std::function<void(const std::string&)> done) {
+    auto* j = new CheckJob;
+    j->host = host;
+    j->url = (url.rfind("http://", 0) == 0 ? "http://" : "https://") + host + "/";
+    j->waiting.push_back(std::move(done));
+    j->started = g_get_monotonic_time();
+    g_checks[host] = j;
+    log("[" + host + "] Passing the browser check in the background…", LogLevel::Info);
+    j->view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", session(), nullptr));
+    g_object_ref_sink(j->view);
+    // The clearance there before, so an old one isn't taken for a pass
+    j->busy = true;
+    webkit_cookie_manager_get_cookies(webkit_network_session_get_cookie_manager(session()), j->url.c_str(), nullptr, onBeforeCookies, j);
+}
+}  // namespace
+
+void installBrowserCheckSolver(std::function<GtkWindow*()> parent) {
+    g_checkParent = std::move(parent);
+    net::setChallengeSolver([](const std::string& url, std::function<void(const std::string&)> done) {
+        if(!app().profile->settings().getBool("Network/solveChallenges", true)) {
+            done("");
+            return;
+        }
+        std::string host = urlHost(url);
+        gint64 now = g_get_monotonic_time();
+        auto failed = g_failedAt.find(host);
+        if(failed != g_failedAt.end() && now - failed->second < 60 * G_USEC_PER_SEC) {
+            done("");
+            return;
+        }
+        auto running = g_checks.find(host);
+        if(running != g_checks.end()) {
+            running->second->waiting.push_back(std::move(done));
+            return;
+        }
+        startCheck(url, host, std::move(done));
+    });
 }
 
 #endif

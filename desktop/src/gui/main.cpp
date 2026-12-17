@@ -187,6 +187,7 @@ void onStartup(GtkApplication* gtkApp) {
     g_profile->purgeTemp(24 * 3600);
     if(paths::primaryInstance()) g_queue->load();
     g_window = std::make_unique<MainWindow>(gtkApp);
+    installBrowserCheckSolver([]() -> GtkWindow* { return g_window ? g_window->window() : nullptr; });
     a.window = g_window.get();
     // Extra instances get their own window, tabs and download list; the first one keeps the tray and the monitors
     if(paths::primaryInstance()) {
