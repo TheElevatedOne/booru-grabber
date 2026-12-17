@@ -439,6 +439,10 @@ private:
     void authorizationCode() {
         std::string key = m_site->setting("auth/consumerKey");
         bool pkce = m_auth->authType == "pkce";
+        if(key.empty() && !pkce && !m_registeredApp && m_site->source() && m_site->source()->diskName() == "Mastodon") {
+            registerMastodonApp(m_auth->urlProtocol.empty() ? "http://127.0.0.1:58923/" : m_site->fixUrl(m_auth->oauthRedirectUrl));
+            return;
+        }
         if(key.empty() && !pkce) {
             log("[" + m_site->url() + "] You need a client ID for the OAuth2 authorization code flow", LogLevel::Warning);
             finish(false);
@@ -471,6 +475,35 @@ private:
         auth += (contains(auth, "?") ? "&" : "?") + net::encodeForm(q);
         log("[" + m_site->url() + "] Login with OAuth2 in the browser: " + auth, LogLevel::Info);
         openUri(auth);
+    }
+
+    // Mastodon instances hand out OAuth client IDs to any app that asks, so nobody has to create one by hand
+    void registerMastodonApp(const std::string& redirect) {
+        m_registeredApp = true;
+        net::Request req;
+        req.url = m_site->fixUrl("/api/v1/apps");
+        req.method = "POST";
+        req.body = net::encodeForm({{"client_name", "Booru Grabber"},
+                                    {"redirect_uris", redirect},
+                                    {"scopes", m_auth->scopes.empty() ? std::string("read") : join(m_auth->scopes, " ")},
+                                    {"website", "https://github.com/TheElevatedOne/booru-grabber"}});
+        req.contentType = "application/x-www-form-urlencoded";
+        req.headers = m_site->requestHeaders();
+        std::weak_ptr<Site> weak = m_site->shared_from_this();
+        m_reply = net::Session::instance().send(req, [this, weak](const net::Response& r) {
+            if(!weak.lock()) return;
+            auto j = nlohmann::json::parse(r.body, nullptr, false);
+            std::string id = j.is_object() ? j.value("client_id", "") : "";
+            if(id.empty()) {
+                log("[" + m_site->url() + "] Could not register the app for sign-in (HTTP " + std::to_string(r.status) + ")", LogLevel::Warning);
+            } else {
+                m_site->settings().set("auth/consumerKey", id);
+                m_site->settings().set("auth/consumerSecret", j.value("client_secret", ""));
+                m_site->settings().sync();
+                log("[" + m_site->url() + "] Registered Booru Grabber on the server for sign-in", LogLevel::Info);
+            }
+            authorizationCode();
+        });
     }
 
     bool startServer() {
@@ -538,7 +571,7 @@ private:
     Auth* m_auth;
     std::string m_accessToken, m_refreshToken, m_state, m_verifier, m_redirect;
     DateTime m_accessExpiration, m_refreshExpiration;
-    bool m_refreshing = false, m_refreshForLogin = false;
+    bool m_refreshing = false, m_refreshForLogin = false, m_registeredApp = false;
     std::function<void(bool)> m_done;
     std::shared_ptr<net::Reply> m_reply;
     SoupServer* m_server = nullptr;
