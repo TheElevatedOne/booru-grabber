@@ -297,6 +297,10 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
     GtkWidget* login = vbox(8);
     gtk_container_set_border_width(GTK_CONTAINER(login), 10);
     StringList authIds{"disabled"}, authLabels{"Disabled"};
+    if(site->webForm() && loginBrowserAvailable()) {
+        authIds.push_back("website");
+        authLabels.push_back("Website (user name and password)");
+    }
     for(auto& [id, auth] : site->source()->auths()) {
         authIds.push_back(id);
         authLabels.push_back(id + " (" + auth->type + (auth->authType.empty() ? "" : ", " + auth->authType) + ")");
@@ -311,6 +315,22 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
         for(GList* l = children; l; l = l->next) gtk_widget_destroy(GTK_WIDGET(l->data));
         g_list_free(children);
         fieldEntries->clear();
+        if(comboId(authType) == "website") {
+            // Signed in through the site's own form in a hidden browser; its captcha usually passes by itself
+            int row = 0;
+            for(auto& [id, name] : std::vector<std::pair<std::string, std::string>>{{"pseudo", "Username"}, {"password", "Password"}}) {
+                GtkWidget* e = entry(s.get("auth/" + id));
+                gtk_entry_set_visibility(GTK_ENTRY(e), id != "password");
+                gridRow(fieldsGrid, row++, name, e);
+                (*fieldEntries)[id] = e;
+            }
+            GtkWidget* hint = label("Signs in through the website's form in a hidden browser. If its captcha wants a click, a small window "
+                                    "shows it. You are signed in again by itself when the session ends.");
+            gtk_label_set_line_wrap(GTK_LABEL(hint), TRUE);
+            gtk_grid_attach(GTK_GRID(fieldsGrid), hint, 0, row++, 2, 1);
+            gtk_widget_show_all(fieldsGrid);
+            return;
+        }
         auto it = site->source()->auths().find(comboId(authType));
         if(it == site->source()->auths().end()) return;
         static const std::map<std::string, std::string> names{
@@ -496,7 +516,14 @@ void siteSettingsDialog(GtkWindow* parent, Site* site, const std::string& tab) {
         s.setWithDefault("removed_tags", entryText(removed), "");
         s.setWithDefault("ignore/1", std::to_string(gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(ignoreFirst))), "0");
         s.set("login/type", comboId(authType));
-        for(auto& [id, e] : *fieldEntries) s.set("auth/" + id, entryText(e));
+        for(auto& [id, e] : *fieldEntries) {
+            // New credentials: a refused or failed website sign-in may be tried again
+            if((id == "pseudo" || id == "password") && s.get("auth/" + id) != entryText(e)) {
+                s.remove("login/formRefused");
+                s.remove("login/formFailedAt");
+            }
+            s.set("auth/" + id, entryText(e));
+        }
         s.setBool("sources/usedefault", toggleActive(useDefault));
         for(int i = 0; i < 4; i++) s.set("sources/source_" + std::to_string(i + 1), comboId(order[(size_t)i]));
         for(auto& k : s.childKeys("Headers"))

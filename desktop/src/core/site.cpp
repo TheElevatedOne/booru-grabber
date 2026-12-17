@@ -941,9 +941,98 @@ bool Site::isLoggedIn(bool unknown, bool pending) const {
     return m_loginStatus == LoginStatus::LoggedIn;
 }
 
+static WebFormLoginHook& webFormLoginHook() {
+    static WebFormLoginHook hook;
+    return hook;
+}
+
+void setWebFormLoginHook(WebFormLoginHook hook) { webFormLoginHook() = std::move(hook); }
+
+const WebForm* Site::webForm() const {
+    // Taken from a recorded sign-in (www.furaffinity.net HAR, 2026-12-15), the same as the Android app
+    static const std::map<std::string, WebForm> forms{
+        {"FurAffinity", {"/login", "#login-form", "name", "pass", "cf-turnstile-response", "a", {"a", "b"}}},
+    };
+    auto it = m_source ? forms.find(m_source->diskName()) : forms.end();
+    return it != forms.end() ? &it->second : nullptr;
+}
+
+bool Site::usesWebFormLogin() const {
+    if(!webForm() || !webFormLoginHook()) return false;
+    std::string type = setting("login/type", "website");
+    return type == "website" || (type != "disabled" && m_source->auths().empty());
+}
+
+void Site::webFormLogin(bool force) {
+    const WebForm* f = webForm();
+    std::string user = setting("auth/pseudo"), pass = setting("auth/password");
+    auto finish = [this](LoginResult r) {
+        auto waiters = std::move(m_loginWaiters);
+        m_loginWaiters.clear();
+        for(auto& w : waiters) w(r);
+        loggedIn.emit(r);
+    };
+    // Still signed in: the session cookie is there
+    auto jar = net::Session::instance().cookies(baseUrl() + "/");
+    auto session = jar.find(f->sessionCookie);
+    if(!force && session != jar.end() && !session->second.empty()) {
+        m_loginStatus = LoginStatus::LoggedIn;
+        finish(LoginResult::Already);
+        return;
+    }
+    if(user.empty() || pass.empty()) {
+        finish(LoginResult::Impossible);
+        return;
+    }
+    // A refused password isn't tried again until it is entered again; other failures wait 30 minutes
+    if(!force) {
+        if(setting("login/formRefused") == "1") {
+            log("[" + m_url + "] Not signing in: the site refused this user name or password; enter them again in the site settings",
+                LogLevel::Warning);
+            m_loginStatus = LoginStatus::LoggedOut;
+            finish(LoginResult::Impossible);
+            return;
+        }
+        long long failedAt = std::atoll(setting("login/formFailedAt", "0").c_str());
+        if(failedAt > 0 && (long long)g_get_real_time() / G_USEC_PER_SEC - failedAt < 30 * 60) {
+            m_loginStatus = LoginStatus::LoggedOut;
+            finish(LoginResult::Impossible);
+            return;
+        }
+    }
+    m_loginStatus = LoginStatus::Pending;
+    log("[" + m_url + "] Signing in through the website…", LogLevel::Info);
+    std::weak_ptr<Site> weak = weak_from_this();
+    webFormLoginHook()(baseUrl(), *f, user, pass, [weak](const WebFormResult& r) {
+        auto self = weak.lock();
+        if(!self) return;
+        if(r.ok) {
+            self->m_settings->remove("login/formFailedAt");
+            self->m_settings->remove("login/formRefused");
+            self->importSession(r.session, "the website sign-in");
+        } else {
+            self->m_settings->set("login/formFailedAt", std::to_string((long long)g_get_real_time() / G_USEC_PER_SEC));
+            if(r.refused) self->m_settings->set("login/formRefused", "1");
+            self->m_settings->sync();
+            log("[" + self->m_url + "] Sign-in failed: " + (r.message.empty() ? std::string("unknown error") : r.message), LogLevel::Warning);
+        }
+        self->loginFinished(r.ok);
+    });
+}
+
 void Site::login(bool force, std::function<void(LoginResult)> done) {
     if(!force && m_loginStatus == LoginStatus::Pending) {
         if(done) m_loginWaiters.push_back(done);
+        return;
+    }
+    if(usesWebFormLogin()) {
+        if(!force && m_loginStatus == LoginStatus::LoggedIn) {
+            if(done) done(LoginResult::Already);
+            loggedIn.emit(LoginResult::Already);
+            return;
+        }
+        if(done) m_loginWaiters.push_back(done);
+        webFormLogin(force);
         return;
     }
     if(!force && m_loginStatus != LoginStatus::Unknown) {

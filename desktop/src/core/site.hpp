@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 
+#include "core/browsersession.hpp"
 #include "core/net.hpp"
 #include "core/settings.hpp"
 #include "core/source.hpp"
@@ -19,6 +20,24 @@ class Page;
 
 enum class QueryType { Unknown = -1, List = 0, Img = 1, Thumbnail = 2, Details = 3, Retry = 4 };
 enum class LoginResult { Success, Error, Impossible, Already };
+
+// Sign-in through a website's own login form, for sites whose form carries a captcha and that have no app sign-in
+// (FurAffinity: POST /login with name, pass and a Cloudflare Turnstile token)
+struct WebForm {
+    std::string path, form, userField, passField, captchaField;
+    std::string sessionCookie;  // only exists once signed in
+    StringList cookieNames;     // the session's cookies
+};
+struct WebFormResult {
+    bool ok = false;
+    bool refused = false;  // the site turned the user name or password down
+    std::string message;
+    BrowserSession session;
+};
+// Fills in and sends the form in a browser (the GUI's WebKit)
+using WebFormLoginHook = std::function<void(const std::string& baseUrl, const WebForm& form, const std::string& user, const std::string& pass,
+                                            std::function<void(const WebFormResult&)> done)>;
+void setWebFormLoginHook(WebFormLoginHook hook);
 
 struct RequestOptions {
     std::string pageUrl;       // page the request comes from (referer "page")
@@ -58,6 +77,9 @@ public:
     bool requiresLogin() const;
     // The site only works with an account and none was given yet: ask for one as soon as it is picked
     bool needsLoginSetup() const;
+    // The website sign-in form of this site's source, if it has one
+    const WebForm* webForm() const;
+    bool usesWebFormLogin() const;
     // How many tags a search may have in all (0: no blacklist exclusions added); the lowest limits for guests
     int searchTagLimit() const;
     // A download limit ("simultaneous", "throttle_page"…): the site's own setting or defaults.ini, else the value
@@ -134,6 +156,7 @@ private:
                                                     net::Callback cb);
     std::map<std::string, std::pair<gint64, std::string>> m_placeholderCache;
     void loginFinished(bool ok);
+    void webFormLogin(bool force);
 
     std::string m_url, m_name, m_userAgent;
     Source* m_source;

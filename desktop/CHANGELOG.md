@@ -22,6 +22,9 @@ First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](
 - Mastodon sign-in registers Booru Grabber on the server by itself, so no client ID has to be created and typed in.
 - Cloudflare and DDoS-Guard checks are passed automatically in a hidden browser (WebKitGTK builds); a small window shows the
   check only when it wants a click and closes by itself (**Settings → Proxy → Browser checks**). Alpha Coders works again.
+- FurAffinity signs in with a user name and password through its website form in a hidden browser (Login → Website); its
+  captcha shows in a small window only when it wants a click. A refused password isn't tried again until it is entered again,
+  other failed sign-ins wait 30 minutes.
 - Favorite sites: **Sites → Choose sites… → Favorite** stars a site, and starred sites are listed first.
 - With several sites in a search, each site's header has a download button for that site's page or all of it.
 - A post whose files are missing (pawchive) is skipped after 3 failed files instead of waiting for every timeout.

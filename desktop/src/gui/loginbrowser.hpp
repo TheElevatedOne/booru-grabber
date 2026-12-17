@@ -20,5 +20,7 @@ GtkWindow* openLoginBrowser(GtkWindow* parent, const std::string& url, const std
 // Lets requests that hit a Cloudflare / DDoS-Guard check pass it: a hidden browser loads the site, and only when the
 // check wants a click a small window shows that page and closes by itself (Settings → Proxy → Browser checks)
 void installBrowserCheckSolver(std::function<GtkWindow*()> parent);
+// Website sign-in forms (FurAffinity) filled in and sent in a hidden browser
+void installWebFormLogin();
 
 }  // namespace bg::gui
