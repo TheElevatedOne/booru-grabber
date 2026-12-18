@@ -1,0 +1,2 @@
+• The app id is now red.elevated.grabber. Android sees a new app: it installs next to 1.0.0 and does not update it, so uninstall 1.0.0 yourself. Its settings, favorites and download list are not carried over.
+• Release APKs are signed with the project's release key, so from this version on every release installs over the one before.

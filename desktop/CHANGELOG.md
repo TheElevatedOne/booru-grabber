@@ -1,5 +1,10 @@
 # Changelog (desktop)
 
+## 1.0.1
+
+No changes to the desktop program. It shares its version number with the Android app, which changed its app id in
+this release.
+
 ## 1.0.0
 
 First release of Booru Grabber, a C++17 / GTK 4 rewrite of [Bionus' Qt program](https://github.com/Bionus/imgbrd-grabber)

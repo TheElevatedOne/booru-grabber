@@ -1,5 +1,15 @@
 # Changelog (Android)
 
+## 1.0.1
+
+### Changed
+
+- The app id is now `red.elevated.grabber` (it was `io.github.theelevatedone.boorugrabber`). Android sees a new app:
+  it installs next to 1.0.0 and does not update it. Uninstall 1.0.0 yourself; its settings, favorites and download
+  list are not carried over.
+- Release APKs are signed with the project's release key (1.0.0 was first published with a build machine's debug
+  key), so from this version on every release installs over the one before.
+
 ## 1.0.0
 
 First release of Booru Grabber for Android, a Kotlin / Jetpack Compose port of the desktop program that runs its site

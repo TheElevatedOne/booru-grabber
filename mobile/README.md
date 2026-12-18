@@ -20,6 +20,7 @@ and it runs the desktop version's site scripts unchanged.
 | Site scripts | `app/src/main/assets/sites/` | One `model.js` per source (from the desktop version), its sites and their defaults |
 | JS engine | `app/src/main/cpp/` | QuickJS-ng with a small JNI bridge that runs the site scripts |
 | Tools | `tools/sync-sites.sh` | Copies site scripts from a built desktop tree, keeping the ones updated here |
+| Store texts | `fastlane/metadata/android/en-US/` | Title, descriptions, icon, screenshots and per-version changelogs (`changelogs/<versionCode>.txt`) for F-Droid repositories |
 
 ## Features
 
@@ -59,7 +60,7 @@ Download `booru-grabber-<version>-android.apk` from the [latest release][release
 installing from your browser or file manager when Android asks), or install it from a computer:
 
 ```sh
-adb install booru-grabber-1.0.0-android.apk
+adb install booru-grabber-1.0.1-android.apk
 ```
 
 On the first download the app asks to be left out of battery saving. Allow it, and on Xiaomi, Huawei, Oppo, Vivo or
@@ -97,7 +98,7 @@ You need JDK 21, the Android SDK (platform 37), NDK 28.2.13676358 and CMake (bot
 git clone https://github.com/TheElevatedOne/booru-grabber.git
 cd booru-grabber/mobile
 ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
-./gradlew assembleDebug     # app id io.github.theelevatedone.boorugrabber.debug, installs next to the release
+./gradlew assembleDebug     # app id red.elevated.grabber.debug, installs next to the release
 ```
 
 The release build is minified with R8. Without a release key it is signed with your debug key, so it installs over

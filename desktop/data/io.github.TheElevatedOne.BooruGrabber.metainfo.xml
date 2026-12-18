@@ -43,6 +43,11 @@
     <binary>booru-grabber-cli</binary>
   </provides>
   <releases>
+    <release version="1.0.1" date="2026-12-19">
+      <description>
+        <p>No changes to the desktop program; released together with the Android app.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-11-15">
       <description>
         <p>First release.</p>

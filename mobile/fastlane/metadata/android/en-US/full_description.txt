@@ -1,0 +1,28 @@
+Booru Grabber searches imageboards and boorus and downloads their images with filenames built from the tags. It is the Android version of the desktop program of the same name and runs the same site scripts.
+
+<b>Sites</b>
+33 sites from 29 sources: Danbooru, Gelbooru, Safebooru, Rule34, Moebooru (yande.re, konachan), e621, Derpibooru, Sankaku Complex, Idol Complex, FurAffinity, Pixiv, DeviantArt, ArtStation, Newgrounds Art, Pixilart, Alpha Coders, Zerochan, Wallhaven, E-Hentai, nhentai, Hitomi, Nijie, Kemono, coomer, pawchive, cum.st and Mastodon (pawoo). You can add your own instance of any of these engines.
+
+<b>Search</b>
+• Several sites in one search, each in its own section, page by page
+• Tag sidebar, post-filters such as width:>=1920 or -rating:explicit, blacklists and favorites
+• Favorite sites stay at the top of the site lists
+
+<b>Downloads</b>
+• Download a page, a whole search or one site of it; batches run in the background with the app closed and resume after a restart
+• Each batch can be paused and resumed on its own
+• Files you already have are skipped, and every site keeps its own speed limit
+• A folder per search, and filenames from tokens such as %artist%/%md5%.%ext%
+
+<b>Sign-in and site checks</b>
+• Pixiv and Mastodon sign in on their own page; FurAffinity with user name and password
+• Cloudflare and DDoS-Guard checks are passed in a hidden in-app browser
+
+<b>More</b>
+• Pixiv ugoira to MP4, WebM to MP4, image format conversion, tags written into image metadata or .txt files
+• Monitors check saved searches on a timer and can download new images
+• Material 3 with dynamic colour and a themed icon
+
+Some of the sites show adult content; what you see depends on the sites and tags you search.
+
+No ads and no tracking. Open source under the Apache 2.0 licence.

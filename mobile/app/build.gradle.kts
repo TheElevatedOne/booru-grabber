@@ -19,7 +19,8 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "io.github.theelevatedone.boorugrabber"
+        // Not the code's package (namespace above): the id Android and app stores know the app by
+        applicationId = "red.elevated.grabber"
         minSdk = 29 // Android 10
         targetSdk = sdk
         versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]

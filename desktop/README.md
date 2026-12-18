@@ -74,13 +74,13 @@ SQLite and gdk-pixbuf; the AppImage and the Windows zip bundle them.
 
 ```sh
 # System-wide, from the tarball
-tar -xzf booru-grabber-1.0.0-linux-x86_64.tar.gz
-cd booru-grabber-1.0.0-linux-x86_64
+tar -xzf booru-grabber-1.0.1-linux-x86_64.tar.gz
+cd booru-grabber-1.0.1-linux-x86_64
 sudo cp -r bin lib share /usr/local/ && sudo cp -r etc/booru-grabber /etc/
 
 # Standalone folder, e.g. on a USB drive
-tar -xzf booru-grabber-1.0.0-portable-x86_64.tar.gz
-./booru-grabber-1.0.0-portable-x86_64/booru-grabber
+tar -xzf booru-grabber-1.0.1-portable-x86_64.tar.gz
+./booru-grabber-1.0.1-portable-x86_64/booru-grabber
 ```
 
 The tarball also needs `quickjs-ng`; the portable folder bundles it.
