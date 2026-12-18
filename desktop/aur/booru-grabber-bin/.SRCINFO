@@ -35,7 +35,7 @@ pkgbase = booru-grabber-bin
 	options = !debug
 	options = !strip
 	backup = etc/booru-grabber/settings.ini
-	source = booru-grabber-1.0.0-linux-x86_64.tar.gz::https://github.com/TheElevatedOne/booru-grabber/releases/download/1.0.0/booru-grabber-1.0.0-linux-x86_64.tar.gz
-	sha256sums = SKIP
+	source_x86_64 = https://github.com/TheElevatedOne/booru-grabber/releases/download/1.0.0/booru-grabber-1.0.0-linux-x86_64.tar.gz
+	sha256sums_x86_64 = fa94fb087357d5dd3ebbcf7fd3ebfd72dcb2e667d1a680301dea1079984a8394
 
 pkgname = booru-grabber-bin
