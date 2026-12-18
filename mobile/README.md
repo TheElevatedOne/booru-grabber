@@ -100,9 +100,12 @@ cd booru-grabber/mobile
 ./gradlew assembleDebug     # app id io.github.theelevatedone.boorugrabber.debug, installs next to the release
 ```
 
-The release build is minified with R8. It is signed with your debug key, so it installs over earlier builds of the
-same machine only; set `BOORU_KEYSTORE`, `BOORU_KEYSTORE_PASSWORD`, `BOORU_KEY_ALIAS` and `BOORU_KEY_PASSWORD` to
-sign it with a release key instead. The version comes from the `VERSION` file at the top of the repository.
+The release build is minified with R8. Without a release key it is signed with your debug key, so it installs over
+earlier builds of the same machine only. To sign it with a release key, set `BOORU_KEYSTORE`,
+`BOORU_KEYSTORE_PASSWORD`, `BOORU_KEY_ALIAS` and `BOORU_KEY_PASSWORD`, or put `storeFile`, `storePassword`, `keyAlias`
+and `keyPassword` in `~/.android/booru-grabber/release.properties`. The APKs of the GitHub releases are signed with
+the project's release key, so each release installs over the one before. The version comes from the `VERSION` file at
+the top of the repository.
 
 ### Site scripts
 

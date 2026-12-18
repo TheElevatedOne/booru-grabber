@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -38,14 +40,20 @@ android {
         }
     }
 
-    // A real release key when BOORU_KEYSTORE (and its passwords) are set, as in the GitHub release build
-    val keystore = System.getenv("BOORU_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { file(it) }
+    // The release key: BOORU_KEYSTORE and its passwords (the GitHub build), else the file
+    // ~/.android/booru-grabber/release.properties (storeFile, storePassword, keyAlias, keyPassword) on a developer's
+    // machine. Without either the APK is signed with the debug key.
+    val keyFile = File(System.getProperty("user.home"), ".android/booru-grabber/release.properties")
+    val keyProps = Properties().apply { if (keyFile.isFile) keyFile.inputStream().use { load(it) } }
+    fun key(env: String, prop: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keyProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+    val keystore = key("BOORU_KEYSTORE", "storeFile")?.let { file(it) }
     if (keystore != null && keystore.exists()) {
         signingConfigs.create("release") {
             storeFile = keystore
-            storePassword = System.getenv("BOORU_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("BOORU_KEY_ALIAS")
-            keyPassword = System.getenv("BOORU_KEY_PASSWORD") ?: System.getenv("BOORU_KEYSTORE_PASSWORD")
+            storePassword = key("BOORU_KEYSTORE_PASSWORD", "storePassword")
+            keyAlias = key("BOORU_KEY_ALIAS", "keyAlias")
+            keyPassword = key("BOORU_KEY_PASSWORD", "keyPassword") ?: key("BOORU_KEYSTORE_PASSWORD", "storePassword")
         }
     }
 
