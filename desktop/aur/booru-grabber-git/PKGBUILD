@@ -1,42 +1,70 @@
-# Maintainer: TheElevatedOne
+# Maintainer: TheElevatedOne <adam.mlady@elevated.ovh>
 
 pkgname=booru-grabber-git
 _pkgname=booru-grabber
 pkgver=1.0.0_r0_g0000000
 pkgrel=1
 pkgdesc='Imageboard/booru downloader with powerful file naming (git version)'
-arch=('x86_64' 'aarch64')
+arch=('x86_64')
 url='https://github.com/TheElevatedOne/booru-grabber'
 license=('Apache-2.0')
-depends=('gcc-libs' 'glibc' 'glib2' 'gtk4' 'cairo' 'pango' 'gdk-pixbuf2' 'libsoup3' 'libxml2' 'sqlite'
-         'quickjs-ng' 'gstreamer' 'gst-plugins-base-libs' 'nettle' 'libsecret'
-         'webkitgtk-6.0')
-makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'nlohmann-json' 'typescript')
-optdepends=('gst-plugins-good: WebM (VP8/VP9) video playback'
-            'gst-libav: MP4 (H.264) video playback'
-            'perl-image-exiftool: write metadata into downloaded files'
-            'ffmpeg: WebM to MP4 and ugoira conversion'
-            'imagemagick: image format conversion')
+depends=(
+  'cairo'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'graphene'
+  'gst-plugins-base-libs'
+  'gstreamer'
+  'gtk4'
+  'harfbuzz'
+  'libgcc'
+  'libsecret'
+  'libsoup3'
+  'libstdc++'
+  'libxml2'
+  'nettle'
+  'pango'
+  'quickjs-ng'
+  'sqlite'
+  'vulkan-icd-loader'
+  'webkitgtk-6.0'
+)
+makedepends=(
+  'cmake'
+  'git'
+  'ninja'
+  'nlohmann-json'
+  'typescript'
+)
+optdepends=(
+  'ffmpeg: WebM to MP4 and ugoira conversion'
+  'gst-libav: MP4 (H.264) video playback'
+  'gst-plugins-good: WebM (VP8/VP9) video playback'
+  'imagemagick: image format conversion'
+  'perl-image-exiftool: write tags and metadata into downloaded files'
+)
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 backup=('etc/booru-grabber/settings.ini')
-source=("$_pkgname::git+$url.git"
-        'lexbor::git+https://github.com/lexbor/lexbor.git')
-sha256sums=('SKIP'
-            'SKIP')
+# The repository holds the desktop program in desktop/ and the Android app in mobile/; only desktop/ is built
+source=(
+  "$_pkgname::git+$url.git"
+  'lexbor::git+https://github.com/lexbor/lexbor.git'
+)
+sha256sums=(
+  'SKIP'
+  'SKIP'
+)
 
 pkgver() {
   cd "$_pkgname"
-  # Only the rewrite's bare version tags (1.0.0); the old Qt program's v7.x tags would sort above them
-  if git describe --tags --match '[0-9]*' >/dev/null 2>&1; then
-    git describe --long --tags --abbrev=7 --match '[0-9]*' | sed 's/\([^-]*-g\)/r\1/;s/-/_/g'
-  else
-    printf '1.0.0_r%s_g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-  fi
+  git describe --tags --long --abbrev=7 | sed 's/\([^-]*-g\)/r\1/;s/-/_/g'
 }
 
 prepare() {
   cd "$_pkgname"
+  # The HTML parser is a git submodule (named lib/vendor/lexbor, checked out in desktop/vendor/lexbor)
   git submodule init
   git config submodule.lib/vendor/lexbor.url "$srcdir/lexbor"
   git -c protocol.file.allow=always submodule update
@@ -48,9 +76,12 @@ build() {
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBOORU_GRABBER_RELOCATABLE=OFF \
     -DBOORU_GRABBER_FETCH_QUICKJS=OFF \
-    -DBOORU_GRABBER_TESTS=OFF \
     -Wno-dev
   cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
 }
 
 package() {
